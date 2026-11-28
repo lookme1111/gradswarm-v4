@@ -541,6 +541,8 @@ class WriterAgent(BaseAgent):
             "本课题要解决的问题是：" + self._clean(t.problem) + "。围绕这一问题，"
             "设计并实现了一个可在普通 PC 上运行的原型系统。"
             f"系统按{mod_names}等模块组织，模块间通过约定接口交接数据。"
+            "实验环节用固定随机种子生成合成数据，先复现基线再与改进方案对照，"
+            "全部运行结果由子进程真实执行后回填，并由溯源闸门逐条核对。"
             f"{metric_sentence_zh}受预算与硬件条件限制，"
             "文献检索与近年方法对比留待后续补充；演示数据为脚本生成的合成数据，"
             "非真实结果，接入真实数据后需重新评估。")
@@ -552,12 +554,24 @@ class WriterAgent(BaseAgent):
         t = project.topic
         domain = (t.domain or "").strip() or "demo"
         mods = ", ".join(m.name for m in project.design.architecture.modules[:4]) or "several modules"
+        tail = (
+            "Experiments run with a fixed random seed on synthetic data: the baseline is "
+            "reproduced first, then compared with the improved variant, and every reported "
+            "number is back-filled from the real sub-process execution log instead of being "
+            "written by hand. A traceability gate checks each claim against the recorded "
+            "metrics, experiments and run logs, so numbers without evidence are rejected "
+            "before export. The work is further constrained by budget and hardware, the "
+            "literature survey and the comparison with recent methods are left as follow-up, "
+            "and all demo data must be re-evaluated once real data is connected. "
+            "Code, figures and execution logs are kept inside the run directory so that a "
+            "reviewer can replay the whole process. "
+        )
         if domain == "web":
             return (
                 f"This project designs and implements a web application titled \"{t.title}\". "
                 f"The system is organized into modules including {mods}, connected by fixed "
                 "interfaces. The application is launched locally and its core pages are verified "
-                f"through HTTP requests. {metric_sentence_en}"
+                f"through HTTP requests. {metric_sentence_en}{tail}"
                 "The demo uses placeholder data and must not be read as real business records."
             )
         if domain == "ic":
@@ -565,13 +579,13 @@ class WriterAgent(BaseAgent):
                 f"This project designs and implements a digital integrated circuit titled \"{t.title}\". "
                 f"The design is organized into stages including {mods}, connected by fixed "
                 "interfaces. The RTL is compiled and simulated with iverilog, producing a waveform "
-                f"dump as evidence. {metric_sentence_en}"
+                f"dump as evidence. {metric_sentence_en}{tail}"
                 "The demo is a teaching-grade RTL, not a complete commercial implementation."
             )
         return (
             f"This project designs and implements a prototype titled \"{t.title}\". "
             f"The system is organized into modules including {mods}, connected by fixed interfaces. "
-            f"{metric_sentence_en}"
+            f"{metric_sentence_en}{tail}"
             "The demo data is synthetic and must not be read as real records."
         )
 

@@ -1,6 +1,9 @@
 """渲染层离线测试：md / 图表 / tex（xelatex 实测编译）/ docx 可读校验。"""
 from __future__ import annotations
 
+import shutil
+
+import pytest
 from docx import Document
 
 from gradswarm.agents.thesis import DefenderAgent, ReviewerAgent, WriterAgent
@@ -44,6 +47,7 @@ def test_charts_produce_two_figures(ctx):
     assert len(chart_arts) >= 2
 
 
+@pytest.mark.skipif(shutil.which("xelatex") is None, reason="未安装 xelatex，跳过 PDF 编译实测")
 def test_latex_compiles_with_xelatex(ctx):
     project = _prepared(ctx)
     render_charts(project, ctx.run_dir)

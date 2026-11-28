@@ -31,6 +31,9 @@ class ExecResult:
     cmd: str
 
 
+IMAGE = os.environ.get("GRADSWARM_SANDBOX_IMAGE", "python:3.12-slim")
+
+
 class Sandbox:
     """Execute generated code in an isolated local process.
 
@@ -40,7 +43,9 @@ class Sandbox:
         The current run directory; logs are written to ``<run_dir>/logs/``.
     mode:
         ``auto`` | ``subprocess`` | ``docker``. ``auto`` uses docker only when
-        a docker binary is present, otherwise falls back to subprocess.
+        the daemon is reachable **and** ``GRADSWARM_SANDBOX_IMAGE`` (default
+        ``python:3.12-slim``) already exists locally; otherwise it falls back
+        to subprocess so a missing image can never masquerade as a code error.
     """
 
     def __init__(self, run_dir: Path, mode: str = "auto") -> None:
@@ -69,9 +74,23 @@ class Sandbox:
     def _detect_runtime(self, mode: str) -> str:
         if mode == "subprocess":
             return "subprocess"
-        if mode == "docker":
-            return "docker" if self._docker_daemon_ok() else "subprocess"
-        return "docker" if self._docker_daemon_ok() else "subprocess"
+        # docker 二进制 + daemon 都在，不代表镜像已在本地：缺镜像时 docker run
+        # 会先去拉取，断网或镜像名写错就变成 exit 125/2 的假失败。所以 auto
+        # 档只在镜像可用时才走 docker，否则回退 subprocess。
+        if self._docker_daemon_ok() and self._docker_image_ok():
+            return "docker"
+        return "subprocess"
+
+    @staticmethod
+    def _docker_image_ok() -> bool:
+        try:
+            proc = subprocess.run(
+                ["docker", "image", "inspect", IMAGE],
+                capture_output=True, text=True, timeout=5, check=False,
+            )
+            return proc.returncode == 0
+        except (subprocess.TimeoutExpired, OSError):
+            return False
 
     def runtime(self) -> str:
         """Active runtime: ``subprocess`` or ``docker``."""
@@ -128,13 +147,30 @@ class Sandbox:
         args = list(args or [])
         if self._runtime == "docker":
             cwd = Path(cwd) if cwd else self.run_dir
+            # 容器内只有 cwd 挂到了 /app，脚本可能在其子目录（artifacts/code/…），
+            # 因此要传相对 /app 的路径，不能只传文件名。
+            try:
+                inner = script.resolve().relative_to(cwd.resolve()).as_posix()
+            except ValueError:
+                inner = script.name
             cmd_parts = [
                 "docker", "run", "--rm", "--workdir", "/app",
-                "-v", f"{cwd.resolve()}:/app", "python:3.12-slim",
-                "python", str(script.name), *args,
+                "-v", f"{cwd.resolve()}:/app", IMAGE,
+                "python", inner, *args,
             ]
-        else:
-            cmd_parts = [sys.executable, str(script), *args]
+            result = self.run_command(cmd_parts, tag=tag, timeout=timeout, cwd=cwd)
+            if result.exit_code in (125, 126, 127):
+                # docker 自身报错（镜像缺失、挂载失败等），不代表脚本失败；
+                # 退一步用本地解释器再跑一次，日志以这次为准。
+                fallback = [sys.executable, str(script), *args]
+                retry = self.run_command(fallback, tag=tag, timeout=timeout, cwd=cwd)
+                retry.stderr = (
+                    f"[sandbox] docker 启动失败（exit {result.exit_code}），已回退本地解释器\n"
+                    + retry.stderr
+                )
+                return retry
+            return result
+        cmd_parts = [sys.executable, str(script), *args]
         return self.run_command(cmd_parts, tag=tag, timeout=timeout, cwd=cwd)
 
     def run_command(
