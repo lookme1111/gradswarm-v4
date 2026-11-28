@@ -51,19 +51,13 @@
 ## 流水线
 
 ```mermaid
-flowchart LR
-  T[题目 yaml] --> S1[scope 划界] --> S2[survey 调研] --> S3[architect 架构] --> S4[builder 生成工程] --> S5[runner 真执行]
-  S5 --> W1[writer 成章] --> W2[reviewer 审稿] --> W3[defender 答辩]
-  G[8 道闸门 g1 到 g8]
-  S1 -.-> G
-  S3 -.-> G
-  S5 -.-> G
-  W1 -.-> G
-  G -. 任一不过 .-> FIX[返工对应 agent]
-  FIX --> S1
-  FIX --> S3
+flowchart TD
+  T[题目 yaml] --> S1[scope 划界 · g1] --> S2[survey 调研 · g2] --> S3[architect 架构 · g3] --> S4[builder 生成工程 · g4] --> S5[runner 真执行 · g5]
+  S5 --> W1[writer 成章 · g6] --> W2[reviewer 审稿 · g7] --> W3[defender 答辩 · g8]
   S5 --> OUT[artifacts 产物]
   W3 --> OUT
+  G[任一闸门不过] -. 回灌返工 .-> FIX[对应 agent 重做]
+  FIX --> S1
 ```
 
 编排器独占 meta，调度闸门与返工；**全部通过才允许导出成品**。
