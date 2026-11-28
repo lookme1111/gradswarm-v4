@@ -1,0 +1,34 @@
+# 示例题目（可插拔）：换题目 = 复制本文件改内容，或新建 xxx.yaml 后 --topic 指向它。
+# 平台不假设任何专业；下面的题目只是"能零成本跑通"的演示件（合成数据，非真实测量）。
+id: demo_airq
+title: 基于多源公开数据的城市空气质量短时预测与可视化系统
+title_en: A Short-Term Urban Air Quality Forecasting and Visualization System Based on Multi-Source Open Data
+degree: 本科
+major: 计算机科学与技术
+school_template: generic          # 对应 templates/thesis/generic
+citation_style: gbt7714           # 对应 templates/citations/gbt7714.yaml
+language: zh
+keywords: [空气质量, 时间序列, 短时预测, 数据可视化, 系统设计]
+background: |
+  空气质量指数（AQI）与公众健康直接相关，环保部门与公众都需要未来数小时的污染趋势。
+  现有公开数据（气象、交通、监测站）分散且采样频率不一，缺少一个低成本、可复现的短时预测与可视化原型。
+problem: |
+  在只有普通 PC、无 GPU、无商业数据接口的条件下，如何用公开数据构建一个能跑、能评估、
+  能展示的短时 AQI 预测原型，并如实报告其精度与局限。
+objectives:
+  - 完成数据采集与清洗流水线，形成可复现的数据集
+  - 实现基线（滑动平均）与改进（线性回归/滞后特征）两类预测器
+  - 用 MAE/RMSE 在留出集上对比，并给出可解释的结论
+  - 提供可视化界面与一键复现脚本
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware: [普通笔记本, 无独立显卡]
+  software: [Python 3.10+, 无需数据库]
+evaluation:
+  primary_metric: MAE
+  secondary_metric: RMSE
+  unit: AQI
+data_sources:
+  - synthetic: 演示用合成 AQI/气象序列（由脚本生成，明确标注为合成数据）
+  - todo: 真实数据待接入（如当地生态环境局公开 API / OpenAQ），接入后替换 data/raw

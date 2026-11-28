@@ -1,0 +1,29 @@
+# 版本控制
+.git
+.gitignore
+
+# Python 缓存与虚拟环境
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# 前端：node_modules 与本地构建产物（镜像内会重新构建）
+frontend/node_modules/
+frontend/dist/
+frontend/tmp/
+
+# 运行成果（运行时通过 volume 挂载，不进镜像）
+runs/
+
+# 密钥与本地配置（通过 docker-compose 的 environment 注入）
+.env
+
+# 不进镜像的目录：测试与 schema 文档（仅本地开发用）
+tests/
+schemas/

@@ -1,0 +1,35 @@
+# skill 约束框架（可扩展）—— 约束 AI 生成行为的规则系统。
+#
+# 机制说明：
+#   1. 每个方向（config/domains/<id>.yaml）里声明它需要哪些 skill（内联定义或引用）。
+#   2. skill 的 `rules` 是若干条自然语言约束规则，在对应 agent（builder/writer/...）
+#      生成时被注入到系统提示中，约束 AI 的产出。
+#   3. `enabled: false` 表示该 skill 暂不生效；使用者可在选题向导里勾选开启。
+#   4. 具体约束规则目前留空（rules: []），后续按需补充即可，无需改代码。
+#
+# 一个 skill 的结构：
+#   id:          唯一标识
+#   name:        展示名
+#   description: 用途说明
+#   enabled:     是否默认启用
+#   rules:       约束规则列表（自然语言，注入 prompt；先留空）
+schema_version: "1.0"
+
+# skill 分类（用于组织与展示）
+categories:
+  - id: web_ui
+    name: 网页 UI 设计
+  - id: web_arch
+    name: 网页工程架构
+  - id: web_experience
+    name: 体验与可访问性
+  - id: ic_design
+    name: IC 设计规范
+  - id: thesis_style
+    name: 论文写作风格
+  - id: code_quality
+    name: 代码质量
+
+# 全局 skill 库：域名里可通过 skills 字段引用这些 id。
+# 目前为空库，约束规则待补充。
+skills: []

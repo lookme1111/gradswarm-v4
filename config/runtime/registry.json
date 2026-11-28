@@ -1,0 +1,172 @@
+{
+  "skills": [
+    {
+      "id": "web_ui",
+      "name": "网页 UI 设计规范",
+      "description": "约束网页的配色、布局、组件、响应式等视觉与交互规范",
+      "domain": "web",
+      "rules": [
+        "配色不超过 3 个主色，正文与背景对比度 ≥ 4.5:1，禁用纯黑纯白硬边",
+        "布局采用 12 栅格或 flex/grid，间距取 4px 倍数，移动端断点 640/1024",
+        "组件必须有 hover / focus / disabled 三态，表单错误就地提示"
+      ],
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "web_arch",
+      "name": "网页架构规范",
+      "description": "约束前后端分层、目录结构、接口设计等工程规范",
+      "domain": "web",
+      "rules": [
+        "前后端分离，接口统一 /api 前缀并返回 JSON，错误统一 {error} 结构",
+        "目录按 pages / components / lib 分层，禁止跨层直接引用内部实现",
+        "配置与密钥走环境变量，仓库内不得出现明文 key"
+      ],
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "web_a11y",
+      "name": "可访问性与体验规范",
+      "description": "约束无障碍、加载性能、错误兜底等体验规范",
+      "domain": "web",
+      "rules": [
+        "所有交互元素可用键盘操作，图片有 alt，表单有 label",
+        "首屏 1.5s 内可交互，静态资源开启压缩与缓存",
+        "空状态、加载中、失败三种状态都要有可见提示与重试入口"
+      ],
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "ic_protocol",
+      "name": "总线协议规范",
+      "description": "约束总线选型与握手、突发、乱序等协议细节",
+      "domain": "ic",
+      "rules": [
+        "明确所选总线（AXI4 / AHB / Wishbone）及其握手时序，写清 VALID/READY 依赖关系",
+        "突发传输必须给出 burst 长度上限、地址对齐要求与 outstanding 事务数",
+        "跨时钟域信号必须列出同步方案（两级触发器 / 异步 FIFO）"
+      ],
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "ic_pipeline",
+      "name": "流水线与时序约束",
+      "description": "约束流水级划分、冒险处理与目标时钟频率",
+      "domain": "ic",
+      "rules": [
+        "给出流水级划分表，标明每一级完成的操作与寄存器边界",
+        "必须说明数据冒险/控制冒险的处理方式（旁路、停顿或冲刷）",
+        "给出目标时钟频率与关键路径预算，综合结果需报告 WNS/TNS"
+      ],
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "ic_verify",
+      "name": "验证与覆盖率门槛",
+      "description": "约束 testbench 结构、断言与覆盖率目标",
+      "domain": "ic",
+      "rules": [
+        "每个模块必须有独立 testbench，覆盖复位、正常、边界与错误注入四类激励",
+        "覆盖率目标：语句覆盖 ≥ 95%，分支覆盖 ≥ 90%，并给出未覆盖项说明",
+        "关键协议属性必须写成断言（SVA），仿真日志需保留可复现的命令"
+      ],
+      "enabled": true,
+      "builtin": true
+    }
+  ],
+  "agents": [
+    {
+      "id": "scope",
+      "name": "选题解构",
+      "description": "把题目拆成范围内/范围外交付物、交付清单与风险",
+      "track": "设计轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "survey",
+      "name": "调研综述",
+      "description": "调研同类方案、指标口径与可复用数据源",
+      "track": "设计轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "architect",
+      "name": "架构设计",
+      "description": "给出模块划分、接口契约、指标与实验计划",
+      "track": "设计轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "builder",
+      "name": "工程生成",
+      "description": "生成可运行工程代码与配置",
+      "track": "设计轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "runner",
+      "name": "实验执行",
+      "description": "跑通实验、采集指标、截取真实证据",
+      "track": "设计轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "writer",
+      "name": "论文撰写",
+      "description": "只写 thesis.*，每条论断必须挂 claim 溯源",
+      "track": "论文轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "reviewer",
+      "name": "自审",
+      "description": "按学位论文规范挑毛病，产出阻塞项",
+      "track": "论文轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    },
+    {
+      "id": "defender",
+      "name": "答辩准备",
+      "description": "生成答辩问题与要点，覆盖实现与指标",
+      "track": "论文轨",
+      "model_profile": "",
+      "skills": [],
+      "system_prompt": "",
+      "enabled": true,
+      "builtin": true
+    }
+  ]
+}

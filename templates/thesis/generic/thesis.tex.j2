@@ -1,0 +1,101 @@
+{# Generic thesis LaTeX skeleton. Compile with: xelatex -interaction=nonstopmode thesis.tex #}
+{% if use_ctex %}
+\documentclass[12pt,a4paper]{ctexart}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+\setCJKmainfont{Noto Serif CJK SC}
+{% else %}
+% 本机未检测到 ctex，回退 article + fontspec/xeCJK；编译命令：xelatex -interaction=nonstopmode thesis.tex
+\documentclass[12pt,a4paper]{article}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Serif CJK SC}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+{% endif %}
+\linespread{ {{ line_spacing }} }
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\Large {{ degree }}}\\[1.5cm]
+{\LARGE\bfseries {{ title }}}\\[0.8cm]
+{\large {{ title_en }}}\\[2cm]
+\begin{flushleft}
+\hspace*{3cm}
+\begin{tabular}{rl}
+学\hspace{1em}校：& {{ school }}\\
+学\hspace{1em}院：& {{ college }}\\
+专\hspace{1em}业：& {{ major }}\\
+姓\hspace{1em}名：& {{ author }}\\
+学\hspace{1em}号：& {{ student_id }}\\
+指导教师：& {{ supervisor }}\\
+日\hspace{1em}期：& {{ date }}\\
+\end{tabular}
+\end{flushleft}
+\end{titlepage}
+
+\begin{abstract}
+{{ abstract }}
+
+\vspace{1em}
+\noindent\textbf{关键词：}{{ keywords }}
+\end{abstract}
+
+{% if abstract_en %}
+\section*{Abstract}
+{{ abstract_en }}
+{% endif %}
+
+{% for chapter in chapters %}
+\section*{ {{ chapter.no }} {{ chapter.title }} }
+{% for section in chapter.sections %}
+\subsection*{ {{ section.no }} {{ section.title }} }
+{{ section.body_tex }}
+{% endfor %}
+{% endfor %}
+
+{% if figures %}
+{% for fig in figures %}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{ {{ fig.path }} }
+\\
+{\small {{ fig.caption }}}
+\end{figure}
+{% endfor %}
+{% endif %}
+
+\section*{参考文献}
+\begin{enumerate}
+{% for ref in references %}
+\item {{ ref.text }}
+{% endfor %}
+\end{enumerate}
+
+{% if trace_rows %}
+\section*{附录：证据溯源表}
+\begin{longtable}{lll}
+\toprule
+编号 & 正文位置 & 证据指向 \\
+\midrule
+{% for row in trace_rows %}
+{{ row.claim }} & {{ row.chapter }} & {{ row.ref }} \\
+{% endfor %}
+\bottomrule
+\end{longtable}
+{% endif %}
+
+\end{document}

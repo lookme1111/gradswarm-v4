@@ -1,0 +1,26 @@
+# 其他方向引导配置：自由描述题目。
+schema_version: "1.0"
+id: other
+name: 其他方向
+default_degree: 本科
+default_major: 待定
+
+wizard:
+  steps:
+    - id: title
+      title: 课题标题
+      question: 你的毕业设计题目是什么？
+      field: title
+      type: text
+      required: true
+      placeholder: 例如：基于深度学习的交通流量预测
+
+    - id: description
+      title: 课题描述
+      question: 简单描述这个课题要解决什么问题、怎么做？
+      field: description
+      type: text
+      required: true
+      placeholder: 一句话说明背景、目标与方法
+
+skills: []

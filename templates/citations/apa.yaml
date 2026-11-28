@@ -1,0 +1,16 @@
+# APA 7 作者-年份制（可插拔引用格式）。
+style: apa
+name: "APA 7th edition (author-date)"
+order: alphabetical
+mark: "("
+
+templates:
+  journal: "{authors} ({year}). {title}. {venue}."
+  conference: "{authors} ({year}). {title}. In {venue}."
+  book: "{authors} ({year}). {title}. {venue}."
+  standard: "{authors} ({year}). {title} [Standard]. {venue}."
+  web: "{authors} ({year}). {title}. Retrieved {access_date} from {url}."
+  default: "{authors} ({year}). {title}."
+
+unverified_suffix: "（待核验）"
+pending_title: "（待补充文献题录）"

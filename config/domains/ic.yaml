@@ -1,0 +1,153 @@
+# 集成电路方向引导配置：选题向导 + 优化部件推荐库。
+schema_version: "1.0"
+id: ic
+name: 集成电路 / IC 设计
+default_degree: 本科
+default_major: 微电子科学与工程
+
+# 引导步骤
+wizard:
+  steps:
+    - id: topic_area
+      title: 课题方向
+      question: 你的集成电路课题属于哪个方向？
+      field: topic_area
+      type: choice
+      required: true
+      options:
+        - id: riscv_core
+          name: RISC-V 处理器核
+          description: 单周期 / 多周期 / 流水线 / 乱序核设计
+        - id: arm_core
+          name: ARM 处理器核
+          description: 基于 ARM 架构的核设计
+        - id: accelerator
+          name: 专用加速器
+          description: AI / 图像 / 加密 / 信号处理加速器
+        - id: soc
+          name: SoC 集成
+          description: 处理器 + 总线 + 外设的系统集成
+        - id: peripheral
+          name: 外设接口控制器
+          description: UART / SPI / I2C / USB 等接口设计
+        - id: memory
+          name: 存储 / 缓存
+          description: SRAM / Cache / 存储控制器
+
+    - id: protocol
+      title: 总线 / 接口协议
+      question: 涉及哪些总线或接口协议？（可多选）
+      field: protocol
+      type: multi
+      required: false
+      options:
+        - id: axi
+          name: AXI4
+          description: ARM 高性能片内总线
+        - id: ahb
+          name: AHB / APB
+          description: AMBA 总线族
+        - id: wishbone
+          name: Wishbone
+          description: 开源轻量总线
+        - id: uart
+          name: UART
+          description: 串口通信
+        - id: spi
+          name: SPI
+          description: 高速同步串行外设
+        - id: i2c
+          name: I2C
+          description: 低速多设备总线
+
+    - id: architecture
+      title: 微架构
+      question: 采用哪种微架构实现？
+      field: architecture
+      type: choice
+      required: true
+      options:
+        - id: single_cycle
+          name: 单周期
+          description: 结构简单，适合教学与入门
+        - id: multi_cycle
+          name: 多周期
+          description: 平衡资源与频率
+        - id: pipeline
+          name: 流水线
+          description: 提升吞吐，适合进阶课题
+        - id: ooo
+          name: 乱序执行
+          description: 高性能，复杂度高
+
+    - id: detail
+      title: 课题补充
+      question: 补充课题背景或具体目标（可选）
+      field: detail
+      type: text
+      required: false
+      placeholder: 例如：面向边缘端低功耗场景的三级流水 RISC-V 核
+
+# 优化部件推荐库：确定方向后，推荐给使用者的可选优化方向。
+# 使用者勾选后，这些部件会作为 objectives 写入 project，引导后续设计。
+optimization_components:
+  - id: pipeline_depth
+    name: 流水线分级优化
+    description: 3 级 / 5 级流水，权衡频率与冒险开销
+    category: 性能
+    recommended: true
+  - id: forwarding
+    name: 数据旁路 / 前推
+    description: 减少流水线数据冒险停顿
+    category: 性能
+    recommended: true
+  - id: branch_pred
+    name: 分支预测
+    description: 减少分支跳转带来的流水线冲刷
+    category: 性能
+  - id: cache
+    name: 指令 / 数据缓存
+    description: ICache / DCache，降低访存延迟
+    category: 存储
+  - id: dma
+    name: DMA 控制器
+    description: 直接内存访问，减轻 CPU 搬运负担
+    category: 外设
+  - id: interrupt_ctrl
+    name: 中断控制器
+    description: PLIC 等，统一处理外设中断
+    category: 系统
+  - id: low_power
+    name: 低功耗设计
+    description: 门控时钟、动态电压频率调节
+    category: 功耗
+  - id: verification
+    name: 验证平台 / UVM
+    description: 功能覆盖率、断言、自动化验证
+    category: 验证
+
+skills:
+  - id: ic_protocol
+    name: 总线协议规范
+    description: 约束总线选型与握手、突发、乱序等协议细节
+    enabled: false
+    rules:
+      - 明确所选总线（AXI4 / AHB / Wishbone）及其握手时序，写清 VALID/READY 依赖关系
+      - 突发传输必须给出 burst 长度上限、地址对齐要求与 outstanding 事务数
+      - 跨时钟域信号必须列出同步方案（两级触发器 / 异步 FIFO）
+  - id: ic_pipeline
+    name: 流水线与时序约束
+    description: 约束流水级划分、冒险处理与目标时钟频率
+    enabled: false
+    rules:
+      - 给出流水级划分表，标明每一级完成的操作与寄存器边界
+      - 必须说明数据冒险/控制冒险的处理方式（旁路、停顿或冲刷）
+      - 给出目标时钟频率与关键路径预算，综合结果需报告 WNS/TNS
+  - id: ic_verify
+    name: 验证与覆盖率门槛
+    description: 约束 testbench 结构、断言与覆盖率目标
+    enabled: false
+    rules:
+      - 每个模块必须有独立 testbench，覆盖复位、正常、边界与错误注入四类激励
+      - 覆盖率目标：语句覆盖 ≥ 95%，分支覆盖 ≥ 90%，并给出未覆盖项说明
+      - 关键协议属性必须写成断言（SVA），仿真日志需保留可复现的命令

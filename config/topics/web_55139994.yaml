@@ -1,0 +1,39 @@
+id: web_55139994
+title: 社团活动报名与签到管理系统
+degree: 本科
+major: 计算机科学与技术
+keywords:
+- 管理系统
+- 现代精致
+- React
+- FastAPI
+background: 管理系统 / 后台是一种常见的 Web 应用形态。本课题面向「社团活动报名、签到与统计，要求角色权限分级、名单导出」场景，界面定位为现代精致，技术栈倾向：React、FastAPI。
+problem: 如何设计并实现一个面向「社团活动报名、签到与统计，要求角色权限分级、名单导出」的 管理系统，在达到现代精致的界面与交互要求的同时，具备良好的可用性与可维护性，并用实际运行截图验证其可用。
+objectives:
+- 完成管理系统的需求分析与整体架构设计
+- 实现管理系统的前端界面（现代精致）与交互
+- 实现管理系统的后端服务与数据持久化
+- 对系统进行功能测试，采集真实运行截图作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware:
+  - 普通 PC
+  software:
+  - React
+  - FastAPI
+evaluation:
+  primary_metric: 功能完整度
+  secondary_metric: 体验
+  unit: 项
+data_sources:
+- todo: 真实运行截图与测试结果由 runner 阶段采集
+wizard:
+  domain: web
+  subtype: management
+  beauty: modern
+  purpose: 社团活动报名、签到与统计，要求角色权限分级、名单导出
+  stack:
+  - react
+  - fastapi
+domain: web

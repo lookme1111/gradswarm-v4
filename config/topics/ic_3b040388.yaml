@@ -1,0 +1,48 @@
+id: ic_3b040388
+title: 基于流水线微架构的RISC-V 处理器核设计与实现（面向边缘端低功耗）
+degree: 本科
+major: 微电子科学与工程
+keywords:
+- RISC-V 处理器核
+- 流水线
+- AXI4
+- UART
+- 数据旁路
+- 指令
+- 低功耗设计
+background: RISC-V 处理器核是数字集成电路设计的重要方向。本课题采用流水线微架构实现，涉及协议：AXI4、UART。课题背景：面向边缘端低功耗。
+problem: 如何在给定的逻辑与功耗预算下，完成一个可综合、可验证的RISC-V 处理器核，采用流水线微架构，并量化其时延、面积与功能正确性。
+objectives:
+- 明确RISC-V 处理器核的功能规格与AXI4、UART协议
+- 完成流水线微架构的 RTL 设计与数据通路实现
+- 实现并验证优化部件：数据旁路 / 前推
+- 实现并验证优化部件：指令 / 数据缓存
+- 实现并验证优化部件：低功耗设计
+- 搭建验证平台，用仿真波形与资源报告量化指标
+- 采集综合/仿真截图作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware:
+  - 开发板/FPGA 待定
+  software:
+  - 开源 EDA 工具链
+evaluation:
+  primary_metric: latency
+  secondary_metric: area_lut
+  unit: 周期
+data_sources:
+- synthetic: 仿真激励与综合报告（runner 阶段生成）
+domain: ic
+wizard:
+  domain: ic
+  topic_area: riscv_core
+  architecture: pipeline
+  protocol:
+  - axi
+  - uart
+  optimization_components:
+  - forwarding
+  - cache
+  - low_power
+  detail: 面向边缘端低功耗

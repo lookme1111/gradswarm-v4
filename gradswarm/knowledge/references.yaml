@@ -1,0 +1,29 @@
+# 引用白名单（A2 设计轨）
+# 只收录"确有其物"的标准与官方文档；不允许在此编造论文作者 / 期刊 / 年份 / DOI。
+# 字段约定：doi 留空；url 填官网；exists 留空（None）；verified_by 固定 none；
+# live 模式经 Crossref / DataCite / 人工核验后再回填 exists、checked_at 等字段。
+entries:
+  - id: REF1
+    title: "Python 3 标准库文档"
+    authors: ["Python Software Foundation"]
+    venue: "docs.python.org"
+    year: null
+    doi: ""
+    url: "https://docs.python.org/3/"
+    tags: [general, python]
+  - id: REF2
+    title: "PEP 8 -- Style Guide for Python Code"
+    authors: ["Guido van Rossum", "Barry Warsaw", "Nick Coghlan"]
+    venue: "Python Enhancement Proposals"
+    year: null
+    doi: ""
+    url: "https://peps.python.org/pep-0008/"
+    tags: [general, python]
+  - id: REF3
+    title: "GB/T 7714-2015 信息与文献 参考文献著录规则"
+    authors: ["全国信息与文献标准化技术委员会"]
+    venue: "国家标准全文公开系统"
+    year: 2015
+    doi: ""
+    url: "https://openstd.samr.gov.cn/"
+    tags: [general, citation]

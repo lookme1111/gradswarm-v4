@@ -1,0 +1,26 @@
+# 选题方向大类清单：平台支持的毕业设计方向。
+# 每个 domain 对应 config/domains/<id>.yaml，里面定义该方向的引导步骤（wizard）。
+# 新增方向 = 新增一个 <id>.yaml 并在此登记，无需改任何代码。
+schema_version: "1.0"
+
+domains:
+  - id: web
+    name: 网页 / Web 应用
+    short: 网页
+    description: 网站、管理系统、数据可视化看板、工具应用等，覆盖前端与后端
+    config_file: web.yaml
+    stages_hint: [选题, 类型, 美观, 用途, 技术栈]
+
+  - id: ic
+    name: 集成电路 / IC 设计
+    short: 集成电路
+    description: 处理器核（RISC-V/ARM）、总线/接口、加速器、SoC 等数字 IC 设计
+    config_file: ic.yaml
+    stages_hint: [选题, 协议, 架构, 优化部件]
+
+  - id: other
+    name: 其他方向
+    short: 其他
+    description: 算法、嵌入式、硬件等自定义方向，直接描述题目即可
+    config_file: other.yaml
+    stages_hint: [选题, 描述]

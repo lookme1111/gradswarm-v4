@@ -1,0 +1,39 @@
+id: 校园空气质量实时监测大屏
+title: 校园空气质量实时监测大屏
+degree: 本科
+major: 计算机科学与技术
+keywords:
+- 数据可视化
+- 现代精致
+- React
+- FastAPI
+background: 数据可视化 / 看板是一种常见的 Web 应用形态。本课题面向「校园空气质量实时监测大屏」场景，界面定位为现代精致，技术栈倾向：React、FastAPI。
+problem: 如何设计并实现一个面向「校园空气质量实时监测大屏」的 数据可视化，在达到现代精致的界面与交互要求的同时，具备良好的可用性与可维护性，并用实际运行截图验证其可用。
+objectives:
+- 完成数据可视化的需求分析与整体架构设计
+- 实现数据可视化的前端界面（现代精致）与交互
+- 实现数据可视化的后端服务与数据持久化
+- 对系统进行功能测试，采集真实运行截图作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware:
+  - 普通 PC
+  software:
+  - React
+  - FastAPI
+evaluation:
+  primary_metric: 功能完整度
+  secondary_metric: 体验
+  unit: 项
+data_sources:
+- todo: 真实运行截图与测试结果由 runner 阶段采集
+domain: web
+wizard:
+  domain: web
+  subtype: dashboard
+  beauty: modern
+  purpose: 校园空气质量实时监测大屏
+  stack:
+  - react
+  - fastapi

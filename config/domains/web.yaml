@@ -1,0 +1,116 @@
+# 网页方向引导配置：定义选题向导的分步表单，以及约束 AI 的 skill 清单。
+schema_version: "1.0"
+id: web
+name: 网页 / Web 应用
+default_degree: 本科
+default_major: 计算机科学与技术
+
+# 引导步骤：前端按顺序渲染成分步表单。
+# type 取值：choice（单选）/ multi（多选）/ rating（美观程度分档）/ text（自由输入）
+wizard:
+  steps:
+    - id: subtype
+      title: 网页类型
+      question: 你想做一个什么类型的网页？
+      field: subtype
+      type: choice
+      required: true
+      options:
+        - id: dashboard
+          name: 数据可视化 / 看板
+          description: 图表、报表、大屏展示，强调数据呈现
+        - id: management
+          name: 管理系统 / 后台
+          description: 增删改查、权限、流程管理
+        - id: showcase
+          name: 展示型网站
+          description: 官网、作品集、落地页、门户
+        - id: ecommerce
+          name: 电商 / 交易
+          description: 商品、购物车、订单、支付
+        - id: tool
+          name: 工具 / 应用
+          description: 计算器、生成器、转换器等单点工具
+        - id: community
+          name: 社区 / 内容平台
+          description: 内容发布、评论、互动
+
+    - id: beauty
+      title: 美观程度
+      question: 对界面美观程度的期望？
+      field: beauty_level
+      type: choice
+      required: true
+      options:
+        - id: minimal
+          name: 简约实用
+          description: 功能优先，界面干净即可
+        - id: modern
+          name: 现代精致
+          description: 现代设计语言，良好的视觉与交互体验
+        - id: premium
+          name: 精美高保真
+          description: 精致动画、质感、细节打磨
+
+    - id: purpose
+      title: 网页用途
+      question: 这个网页具体用来做什么？（一句话描述）
+      field: purpose
+      type: text
+      required: true
+      placeholder: 例如：给实验室做一个设备借用与归还的后台管理系统
+
+    - id: stack
+      title: 技术栈
+      question: 偏好哪些技术栈？（可多选，也可留空由平台推荐）
+      field: stack
+      type: multi
+      required: false
+      options:
+        - id: vanilla
+          name: 原生 HTML/CSS/JS
+          description: 零构建，开箱即用，易部署
+        - id: react
+          name: React
+          description: 组件化前端生态
+        - id: vue
+          name: Vue
+          description: 渐进式前端框架
+        - id: flask
+          name: Flask
+          description: 轻量 Python 后端
+        - id: fastapi
+          name: FastAPI
+          description: 现代 Python 后端
+        - id: node
+          name: Node.js
+          description: JavaScript 全栈后端
+
+# 约束 AI 的 skill 清单：生成网页时，这些 skill 的 rules 会注入到 builder/writer 的
+# 系统提示里，约束 AI 的行为（例如配色、布局、组件、代码规范）。
+# 规则可在界面「设置 · 技能」里逐条调整、启停或新增自定义技能。
+skills:
+  - id: web_ui
+    name: 网页 UI 设计规范
+    description: 约束网页的配色、布局、组件、响应式等视觉与交互规范
+    enabled: false
+    rules:
+      - 配色不超过 3 个主色，正文与背景对比度 ≥ 4.5:1，禁用纯黑纯白硬边
+      - 布局采用 12 栅格或 flex/grid，间距取 4px 倍数，移动端断点 640/1024
+      - 组件必须有 hover / focus / disabled 三态，表单错误就地提示
+  - id: web_arch
+    name: 网页架构规范
+    description: 约束前后端分层、目录结构、接口设计等工程规范
+    enabled: false
+    rules:
+      - 前后端分离，接口统一 /api 前缀并返回 JSON，错误统一 {error} 结构
+      - 目录按 pages / components / lib 分层，禁止跨层直接引用内部实现
+      - 配置与密钥走环境变量，仓库内不得出现明文 key
+  - id: web_a11y
+    name: 可访问性与体验规范
+    description: 约束无障碍、加载性能、错误兜底等体验规范
+    enabled: false
+    rules:
+      - 所有交互元素可用键盘操作，图片有 alt，表单有 label
+      - 首屏 1.5s 内可交互，静态资源开启压缩与缓存
+      - 空状态、加载中、失败三种状态都要有可见提示与重试入口

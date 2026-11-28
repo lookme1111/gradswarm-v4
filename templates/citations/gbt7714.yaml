@@ -1,0 +1,18 @@
+# GB/T 7714 顺序编码制（可插拔引用格式）。
+# 渲染器只按这里的模板拼装；未核验的条目必须保留“（待核验）”标记。
+# 类型：journal [J] / conference [C] / book [M] / standard [S] / web [EB/OL]
+style: gbt7714
+name: "GB/T 7714-2015 顺序编码制"
+order: numeric
+mark: "["
+
+templates:
+  journal: "[{id}] {authors}. {title}[J]. {venue}, {year}."
+  conference: "[{id}] {authors}. {title}[C]. {venue}, {year}."
+  book: "[{id}] {authors}. {title}[M]. {venue}: {year}."
+  standard: "[{id}] {authors}. {title}[S]. {venue}, {year}."
+  web: "[{id}] {authors}. {title}[EB/OL]. ({year}). [引用日期 {access_date}]. 可访问于: <{url}>."
+  default: "[{id}] {authors}. {title}. {year}."
+
+unverified_suffix: "（待核验）"
+pending_title: "（待补充文献题录）"

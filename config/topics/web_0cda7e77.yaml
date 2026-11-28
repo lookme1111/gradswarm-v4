@@ -1,0 +1,40 @@
+id: web_0cda7e77
+title: 实验室设备借用与归还的后台管理系统
+degree: 本科
+major: 计算机科学与技术
+keywords:
+- 管理系统
+- 借用人登记
+- 超期提醒
+- 归还验收
+- 原生 HTML/CSS/JS
+background: 管理系统 / 后台是一种常见的 Web 应用形态。本课题面向「给实验室做设备借用与归还的后台管理系统，含借用人登记、超期提醒和归还验收」场景，界面定位为现代精致，技术栈倾向：原生
+  HTML/CSS/JS。
+problem: 如何设计并实现一个面向「给实验室做设备借用与归还的后台管理系统，含借用人登记、超期提醒和归还验收」的 管理系统，在达到现代精致的界面与交互要求的同时，具备良好的可用性与可维护性，并用实际运行截图验证其可用。
+objectives:
+- 完成实验室设备借用与归还的后台管理系统的需求分析与整体架构设计
+- 实现实验室设备借用与归还的后台管理系统的核心业务闭环（登记、查询与状态流转）
+- 实现管理系统的前端界面（现代精致）与交互
+- 实现管理系统的后端服务与数据持久化
+- 对系统进行功能测试，采集真实运行截图作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware:
+  - 普通 PC
+  software:
+  - 原生 HTML/CSS/JS
+evaluation:
+  primary_metric: 功能完整度
+  secondary_metric: 体验
+  unit: 项
+data_sources:
+- todo: 真实运行截图与测试结果由 runner 阶段采集
+wizard:
+  domain: web
+  subtype: management
+  beauty: modern
+  purpose: 给实验室做设备借用与归还的后台管理系统，含借用人登记、超期提醒和归还验收
+  stack:
+  - vanilla
+domain: web

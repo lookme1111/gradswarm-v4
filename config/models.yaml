@@ -1,0 +1,101 @@
+# 模型分档：默认 profile 由 .env 的 GRADSWARM_PROFILE 或 CLI --profile 决定。
+# 换模型只改这里，不改代码。
+default_profile: mock
+
+profiles:
+  mock:
+    is_mock: true
+    tiers:
+      main: {provider: mock, model: mock-main}
+      cheap: {provider: mock, model: mock-cheap}
+
+  gemini_free:
+    is_mock: false
+    tiers:
+      main:
+        provider: openai_compatible
+        base_url_env: GEMINI_BASE_URL
+        base_url_default: https://generativelanguage.googleapis.com/v1beta/openai
+        api_key_env: GEMINI_API_KEY
+        model_env: GEMINI_MODEL
+        model_default: gemini-2.0-flash
+        max_tokens: 8192
+      cheap:
+        provider: openai_compatible
+        base_url_env: GEMINI_BASE_URL
+        base_url_default: https://generativelanguage.googleapis.com/v1beta/openai
+        api_key_env: GEMINI_API_KEY
+        model_env: GEMINI_MODEL
+        model_default: gemini-2.0-flash
+        max_tokens: 2048
+
+  groq_free:
+    is_mock: false
+    tiers:
+      main:
+        provider: openai_compatible
+        base_url_env: GROQ_BASE_URL
+        base_url_default: https://api.groq.com/openai/v1
+        api_key_env: GROQ_API_KEY
+        model_env: GROQ_MODEL
+        model_default: llama-3.1-8b-instant
+        max_tokens: 4096
+      cheap:
+        provider: openai_compatible
+        base_url_env: GROQ_BASE_URL
+        base_url_default: https://api.groq.com/openai/v1
+        api_key_env: GROQ_API_KEY
+        model_env: GROQ_MODEL
+        model_default: llama-3.1-8b-instant
+        max_tokens: 1024
+
+  ollama:
+    is_mock: false
+    tiers:
+      main:
+        provider: openai_compatible
+        base_url_env: OLLAMA_BASE_URL
+        base_url_default: http://localhost:11434/v1
+        api_key_env: OLLAMA_API_KEY
+        api_key_default: ollama
+        model_env: OLLAMA_MODEL
+        model_default: qwen2.5:7b
+        max_tokens: 4096
+      cheap:
+        provider: openai_compatible
+        base_url_env: OLLAMA_BASE_URL
+        base_url_default: http://localhost:11434/v1
+        api_key_env: OLLAMA_API_KEY
+        api_key_default: ollama
+        model_env: OLLAMA_MODEL
+        model_default: qwen2.5:7b
+        max_tokens: 2048
+
+  openai_any:
+    is_mock: false
+    tiers:
+      main:
+        provider: openai_compatible
+        base_url_env: OPENAI_BASE_URL
+        api_key_env: OPENAI_API_KEY
+        model_env: OPENAI_MODEL
+        model_default: gpt-4o-mini
+        max_tokens: 8192
+      cheap:
+        provider: openai_compatible
+        base_url_env: OPENAI_BASE_URL
+        api_key_env: OPENAI_API_KEY
+        model_env: OPENAI_MODEL
+        model_default: gpt-4o-mini
+        max_tokens: 2048
+
+# 哪个 agent 用哪一档：cheap 档省钱，main 档写正文
+agent_tier:
+  scope: main
+  survey: cheap
+  architect: main
+  builder: main
+  runner: cheap
+  writer: main
+  reviewer: cheap
+  defender: cheap

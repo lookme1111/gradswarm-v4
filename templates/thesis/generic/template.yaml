@@ -1,0 +1,41 @@
+# 通用本科毕业论文模板（可插拔）。
+# 换学校：复制本目录改这份 yaml 与 tex.j2；题目/专业/姓名等不写死，全部留 ____待填。
+name: generic
+language: zh
+
+# 封面字段：交付时一律占位，禁止编造学校、姓名、学号、指导教师。
+title_page:
+  degree: "____待填（学位类别，如：本科）"
+  school: "____待填（学校名称）"
+  college: "____待填（学院名称）"
+  major: "____待填（专业）"
+  title: ""            # 渲染时取自 topic.title
+  title_en: ""         # 渲染时取自 topic.title_en
+  author: "____待填（姓名）"
+  student_id: "____待填（学号）"
+  supervisor: "____待填（指导教师）"
+  date: "____待填（答辩日期）"
+
+# 排版参数（docx / latex 渲染共用）。
+format:
+  page:
+    margin_cm: 2.5
+  body_font: "Noto Serif CJK SC"
+  body_size_pt: 12
+  line_spacing: 1.5
+  heading:
+    h1_size_pt: 16
+    h2_size_pt: 14
+    h3_size_pt: 12
+  abstract:
+    max_words: 400
+    keywords_count: 5
+
+# 章节骨架（writer 生成 outline 时可参考；不强制）。
+chapters:
+  - no: "1"
+    title: "绪论"
+  - no: "2"
+    title: "相关技术与需求分析"
+  - no: "3"
+    title: "系统设计与实现"

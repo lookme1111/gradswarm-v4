@@ -1,0 +1,39 @@
+id: web_a3444272
+title: 实验室设备预约与借用管理系统
+degree: 本科
+major: 计算机科学与技术
+keywords:
+- 管理系统
+- 简约实用
+- React
+- FastAPI
+background: 管理系统 / 后台是一种常见的 Web 应用形态。本课题面向「实验室设备预约、借用与归还登记，需冲突检测与超期提醒」场景，界面定位为简约实用，技术栈倾向：React、FastAPI。
+problem: 如何设计并实现一个面向「实验室设备预约、借用与归还登记，需冲突检测与超期提醒」的 管理系统，在达到简约实用的界面与交互要求的同时，具备良好的可用性与可维护性，并用实际运行截图验证其可用。
+objectives:
+- 完成管理系统的需求分析与整体架构设计
+- 实现管理系统的前端界面（简约实用）与交互
+- 实现管理系统的后端服务与数据持久化
+- 对系统进行功能测试，采集真实运行截图作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware:
+  - 普通 PC
+  software:
+  - React
+  - FastAPI
+evaluation:
+  primary_metric: 功能完整度
+  secondary_metric: 体验
+  unit: 项
+data_sources:
+- todo: 真实运行截图与测试结果由 runner 阶段采集
+wizard:
+  domain: web
+  subtype: management
+  beauty: minimal
+  purpose: 实验室设备预约、借用与归还登记，需冲突检测与超期提醒
+  stack:
+  - react
+  - fastapi
+domain: web

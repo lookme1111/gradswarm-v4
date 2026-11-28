@@ -1,0 +1,1395 @@
+{
+  "$defs": {
+    "Approach": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "pros": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pros",
+          "type": "array"
+        },
+        "cons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cons",
+          "type": "array"
+        },
+        "relevance": {
+          "default": "mid",
+          "enum": [
+            "high",
+            "mid",
+            "low"
+          ],
+          "title": "Relevance",
+          "type": "string"
+        },
+        "citations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Approach",
+      "type": "object"
+    },
+    "Architecture": {
+      "additionalProperties": true,
+      "properties": {
+        "modules": {
+          "items": {
+            "$ref": "#/$defs/Module"
+          },
+          "title": "Modules",
+          "type": "array"
+        },
+        "tech_stack": {
+          "items": {
+            "$ref": "#/$defs/TechChoice"
+          },
+          "title": "Tech Stack",
+          "type": "array"
+        },
+        "milestones": {
+          "items": {
+            "$ref": "#/$defs/Milestone"
+          },
+          "title": "Milestones",
+          "type": "array"
+        },
+        "data_flow": {
+          "default": "",
+          "title": "Data Flow",
+          "type": "string"
+        }
+      },
+      "title": "Architecture",
+      "type": "object"
+    },
+    "Artifact": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "code",
+          "enum": [
+            "code",
+            "log",
+            "chart",
+            "doc",
+            "dataset",
+            "config"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "produced_by": {
+          "default": "",
+          "title": "Produced By",
+          "type": "string"
+        },
+        "sha256": {
+          "default": "",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "bytes": {
+          "default": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "path"
+      ],
+      "title": "Artifact",
+      "type": "object"
+    },
+    "Chapter": {
+      "additionalProperties": true,
+      "properties": {
+        "no": {
+          "title": "No",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "reviewed",
+            "final"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "file": {
+          "default": "",
+          "title": "File",
+          "type": "string"
+        },
+        "words": {
+          "default": 0,
+          "title": "Words",
+          "type": "integer"
+        },
+        "claims": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Claims",
+          "type": "array"
+        }
+      },
+      "required": [
+        "no",
+        "title"
+      ],
+      "title": "Chapter",
+      "type": "object"
+    },
+    "Citation": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "raw": {
+          "default": "",
+          "title": "Raw",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        },
+        "authors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Authors",
+          "type": "array"
+        },
+        "venue": {
+          "default": "",
+          "title": "Venue",
+          "type": "string"
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Year"
+        },
+        "doi": {
+          "default": "",
+          "title": "Doi",
+          "type": "string"
+        },
+        "url": {
+          "default": "",
+          "title": "Url",
+          "type": "string"
+        },
+        "exists": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exists"
+        },
+        "verified_by": {
+          "default": "none",
+          "enum": [
+            "none",
+            "crossref",
+            "datacite",
+            "manual"
+          ],
+          "title": "Verified By",
+          "type": "string"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked At"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "chapter": {
+          "default": "",
+          "title": "Chapter",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "verified": {
+          "default": false,
+          "title": "Verified",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "evidence"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "Constraints": {
+      "additionalProperties": true,
+      "properties": {
+        "weeks": {
+          "default": 16,
+          "title": "Weeks",
+          "type": "integer"
+        },
+        "budget_cny": {
+          "default": 0,
+          "title": "Budget Cny",
+          "type": "number"
+        },
+        "hardware": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Hardware",
+          "type": "array"
+        },
+        "software": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Software",
+          "type": "array"
+        }
+      },
+      "title": "Constraints",
+      "type": "object"
+    },
+    "Defense": {
+      "additionalProperties": true,
+      "properties": {
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/DefenseQuestion"
+          },
+          "title": "Questions",
+          "type": "array"
+        }
+      },
+      "title": "Defense",
+      "type": "object"
+    },
+    "DefenseQuestion": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "q": {
+          "title": "Q",
+          "type": "string"
+        },
+        "category": {
+          "default": "原理",
+          "title": "Category",
+          "type": "string"
+        },
+        "suggested_answer": {
+          "default": "",
+          "title": "Suggested Answer",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "q"
+      ],
+      "title": "DefenseQuestion",
+      "type": "object"
+    },
+    "DesignTrack": {
+      "additionalProperties": true,
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        },
+        "survey": {
+          "$ref": "#/$defs/Survey"
+        },
+        "architecture": {
+          "$ref": "#/$defs/Architecture"
+        },
+        "interfaces": {
+          "items": {
+            "$ref": "#/$defs/Iface"
+          },
+          "title": "Interfaces",
+          "type": "array"
+        },
+        "metrics": {
+          "items": {
+            "$ref": "#/$defs/Metric"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "experiments": {
+          "items": {
+            "$ref": "#/$defs/Experiment"
+          },
+          "title": "Experiments",
+          "type": "array"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/RunLog"
+          },
+          "title": "Runs",
+          "type": "array"
+        },
+        "artifacts": {
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "title": "Artifacts",
+          "type": "array"
+        }
+      },
+      "title": "DesignTrack",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": true,
+      "properties": {
+        "kind": {
+          "enum": [
+            "run",
+            "log",
+            "dataset",
+            "metric",
+            "experiment",
+            "artifact",
+            "citation",
+            "requirement",
+            "module",
+            "interface"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "required": [
+        "kind",
+        "ref"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Experiment": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "setup": {
+          "default": "",
+          "title": "Setup",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Metrics",
+          "type": "array"
+        },
+        "run_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Run Ids",
+          "type": "array"
+        },
+        "status": {
+          "default": "planned",
+          "enum": [
+            "planned",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "conclusion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conclusion"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Experiment",
+      "type": "object"
+    },
+    "GateState": {
+      "additionalProperties": true,
+      "properties": {
+        "status": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "pass",
+            "fail",
+            "skip"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "rounds": {
+          "default": 0,
+          "title": "Rounds",
+          "type": "integer"
+        }
+      },
+      "title": "GateState",
+      "type": "object"
+    },
+    "HistoryEntry": {
+      "additionalProperties": true,
+      "properties": {
+        "ts": {
+          "title": "Ts",
+          "type": "string"
+        },
+        "stage": {
+          "default": "",
+          "title": "Stage",
+          "type": "string"
+        },
+        "action": {
+          "default": "",
+          "title": "Action",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "title": "HistoryEntry",
+      "type": "object"
+    },
+    "Iface": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "producer": {
+          "title": "Producer",
+          "type": "string"
+        },
+        "consumer": {
+          "title": "Consumer",
+          "type": "string"
+        },
+        "contract": {
+          "default": "",
+          "title": "Contract",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "producer",
+        "consumer"
+      ],
+      "title": "Iface",
+      "type": "object"
+    },
+    "InterfaceSpec": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "default": "api",
+          "enum": [
+            "input",
+            "output",
+            "api"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "contract": {
+          "default": "",
+          "title": "Contract",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "InterfaceSpec",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": true,
+      "properties": {
+        "stage": {
+          "default": "init",
+          "title": "Stage",
+          "type": "string"
+        },
+        "stages_done": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Stages Done",
+          "type": "array"
+        },
+        "gates": {
+          "additionalProperties": {
+            "$ref": "#/$defs/GateState"
+          },
+          "title": "Gates",
+          "type": "object"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "title": "History",
+          "type": "array"
+        }
+      },
+      "title": "Meta",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "target": {
+          "default": "",
+          "title": "Target",
+          "type": "string"
+        },
+        "unit": {
+          "default": "",
+          "title": "Unit",
+          "type": "string"
+        },
+        "method": {
+          "default": "",
+          "title": "Method",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "measured_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured At"
+        },
+        "evidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Evidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "Milestone": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "week": {
+          "title": "Week",
+          "type": "integer"
+        },
+        "goal": {
+          "title": "Goal",
+          "type": "string"
+        },
+        "acceptance": {
+          "default": "",
+          "title": "Acceptance",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "week",
+        "goal"
+      ],
+      "title": "Milestone",
+      "type": "object"
+    },
+    "Module": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "responsibility": {
+          "default": "",
+          "title": "Responsibility",
+          "type": "string"
+        },
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "interfaces": {
+          "items": {
+            "$ref": "#/$defs/InterfaceSpec"
+          },
+          "title": "Interfaces",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Module",
+      "type": "object"
+    },
+    "OutlineItem": {
+      "additionalProperties": true,
+      "properties": {
+        "no": {
+          "title": "No",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/Section"
+          },
+          "title": "Sections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "no",
+        "title"
+      ],
+      "title": "OutlineItem",
+      "type": "object"
+    },
+    "Requirement": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "default": "functional",
+          "enum": [
+            "functional",
+            "nonfunctional"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "priority": {
+          "default": "must",
+          "enum": [
+            "must",
+            "should",
+            "nice"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "source": {
+          "default": "user",
+          "title": "Source",
+          "type": "string"
+        },
+        "status": {
+          "default": "confirmed",
+          "enum": [
+            "confirmed",
+            "assumed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "Requirement",
+      "type": "object"
+    },
+    "Review": {
+      "additionalProperties": true,
+      "properties": {
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ReviewIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "rounds": {
+          "default": 0,
+          "title": "Rounds",
+          "type": "integer"
+        }
+      },
+      "title": "Review",
+      "type": "object"
+    },
+    "ReviewIssue": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "severity": {
+          "default": "minor",
+          "enum": [
+            "blocker",
+            "major",
+            "minor"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "where": {
+          "default": "",
+          "title": "Where",
+          "type": "string"
+        },
+        "desc": {
+          "title": "Desc",
+          "type": "string"
+        },
+        "status": {
+          "default": "open",
+          "enum": [
+            "open",
+            "fixed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "desc"
+      ],
+      "title": "ReviewIssue",
+      "type": "object"
+    },
+    "Risk": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "desc": {
+          "title": "Desc",
+          "type": "string"
+        },
+        "mitigation": {
+          "default": "",
+          "title": "Mitigation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "desc"
+      ],
+      "title": "Risk",
+      "type": "object"
+    },
+    "RunLog": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "experiment_id": {
+          "default": "",
+          "title": "Experiment Id",
+          "type": "string"
+        },
+        "cmd": {
+          "default": "",
+          "title": "Cmd",
+          "type": "string"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        },
+        "duration_s": {
+          "default": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "log_path": {
+          "default": "",
+          "title": "Log Path",
+          "type": "string"
+        },
+        "stdout_tail": {
+          "default": "",
+          "title": "Stdout Tail",
+          "type": "string"
+        },
+        "started_at": {
+          "title": "Started At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RunLog",
+      "type": "object"
+    },
+    "RunMeta": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "mode": {
+          "default": "mock",
+          "enum": [
+            "mock",
+            "live"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "seed": {
+          "default": 42,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "profile": {
+          "default": "mock",
+          "title": "Profile",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "RunMeta",
+      "type": "object"
+    },
+    "Scope": {
+      "additionalProperties": true,
+      "properties": {
+        "in_scope": {
+          "items": {
+            "type": "string"
+          },
+          "title": "In Scope",
+          "type": "array"
+        },
+        "out_of_scope": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Out Of Scope",
+          "type": "array"
+        },
+        "deliverables": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deliverables",
+          "type": "array"
+        },
+        "risks": {
+          "items": {
+            "$ref": "#/$defs/Risk"
+          },
+          "title": "Risks",
+          "type": "array"
+        }
+      },
+      "title": "Scope",
+      "type": "object"
+    },
+    "Section": {
+      "additionalProperties": true,
+      "properties": {
+        "no": {
+          "title": "No",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "no",
+        "title"
+      ],
+      "title": "Section",
+      "type": "object"
+    },
+    "Survey": {
+      "additionalProperties": true,
+      "properties": {
+        "approaches": {
+          "items": {
+            "$ref": "#/$defs/Approach"
+          },
+          "title": "Approaches",
+          "type": "array"
+        },
+        "gaps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Gaps",
+          "type": "array"
+        },
+        "conclusion": {
+          "default": "",
+          "title": "Conclusion",
+          "type": "string"
+        }
+      },
+      "title": "Survey",
+      "type": "object"
+    },
+    "TechChoice": {
+      "additionalProperties": true,
+      "properties": {
+        "layer": {
+          "title": "Layer",
+          "type": "string"
+        },
+        "choice": {
+          "title": "Choice",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "cost_cny": {
+          "default": 0,
+          "title": "Cost Cny",
+          "type": "number"
+        }
+      },
+      "required": [
+        "layer",
+        "choice"
+      ],
+      "title": "TechChoice",
+      "type": "object"
+    },
+    "ThesisTrack": {
+      "additionalProperties": true,
+      "properties": {
+        "abstract": {
+          "default": "",
+          "title": "Abstract",
+          "type": "string"
+        },
+        "abstract_en": {
+          "default": "",
+          "title": "Abstract En",
+          "type": "string"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Keywords",
+          "type": "array"
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/$defs/OutlineItem"
+          },
+          "title": "Outline",
+          "type": "array"
+        },
+        "chapters": {
+          "items": {
+            "$ref": "#/$defs/Chapter"
+          },
+          "title": "Chapters",
+          "type": "array"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "title": "Citations",
+          "type": "array"
+        },
+        "review": {
+          "$ref": "#/$defs/Review"
+        },
+        "defense": {
+          "$ref": "#/$defs/Defense"
+        }
+      },
+      "title": "ThesisTrack",
+      "type": "object"
+    },
+    "TopicCfg": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "title_en": {
+          "default": "",
+          "title": "Title En",
+          "type": "string"
+        },
+        "degree": {
+          "default": "本科",
+          "title": "Degree",
+          "type": "string"
+        },
+        "major": {
+          "default": "",
+          "title": "Major",
+          "type": "string"
+        },
+        "school_template": {
+          "default": "generic",
+          "title": "School Template",
+          "type": "string"
+        },
+        "citation_style": {
+          "default": "gbt7714",
+          "title": "Citation Style",
+          "type": "string"
+        },
+        "language": {
+          "default": "zh",
+          "title": "Language",
+          "type": "string"
+        },
+        "keywords": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Keywords",
+          "type": "array"
+        },
+        "background": {
+          "default": "",
+          "title": "Background",
+          "type": "string"
+        },
+        "problem": {
+          "default": "",
+          "title": "Problem",
+          "type": "string"
+        },
+        "objectives": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Objectives",
+          "type": "array"
+        },
+        "constraints": {
+          "$ref": "#/$defs/Constraints"
+        },
+        "data_sources": {
+          "items": {},
+          "title": "Data Sources",
+          "type": "array"
+        },
+        "evaluation": {
+          "additionalProperties": true,
+          "title": "Evaluation",
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "TopicCfg",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run": {
+      "$ref": "#/$defs/RunMeta"
+    },
+    "topic": {
+      "$ref": "#/$defs/TopicCfg"
+    },
+    "requirements": {
+      "items": {
+        "$ref": "#/$defs/Requirement"
+      },
+      "title": "Requirements",
+      "type": "array"
+    },
+    "design": {
+      "$ref": "#/$defs/DesignTrack"
+    },
+    "thesis": {
+      "$ref": "#/$defs/ThesisTrack"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    }
+  },
+  "required": [
+    "run",
+    "topic"
+  ],
+  "title": "Project",
+  "type": "object"
+}

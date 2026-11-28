@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# 密钥与本地配置（绝不入库）
+.env
+.env.local
+.env.*.local
+
+# 运行产物与日志：每次跑都会变，且体积大
+runs/
+logs/
+*.log
+
+# 前端
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

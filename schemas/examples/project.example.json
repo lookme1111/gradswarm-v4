@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "run": {
+    "id": "demo",
+    "created_at": "2026-11-22T14:20:59+00:00",
+    "mode": "mock",
+    "seed": 42,
+    "profile": "mock"
+  },
+  "topic": {
+    "id": "demo_airq",
+    "title": "基于多源公开数据的城市空气质量短时预测与可视化系统",
+    "title_en": "A Short-Term Urban Air Quality Forecasting and Visualization System Based on Multi-Source Open Data",
+    "degree": "本科",
+    "major": "计算机科学与技术",
+    "school_template": "generic",
+    "citation_style": "gbt7714",
+    "language": "zh",
+    "keywords": [
+      "空气质量",
+      "时间序列",
+      "短时预测",
+      "数据可视化",
+      "系统设计"
+    ],
+    "background": "空气质量指数（AQI）与公众健康直接相关，环保部门与公众都需要未来数小时的污染趋势。\n现有公开数据（气象、交通、监测站）分散且采样频率不一，缺少一个低成本、可复现的短时预测与可视化原型。\n",
+    "problem": "在只有普通 PC、无 GPU、无商业数据接口的条件下，如何用公开数据构建一个能跑、能评估、\n能展示的短时 AQI 预测原型，并如实报告其精度与局限。\n",
+    "objectives": [
+      "完成数据采集与清洗流水线，形成可复现的数据集",
+      "实现基线（滑动平均）与改进（线性回归/滞后特征）两类预测器",
+      "用 MAE/RMSE 在留出集上对比，并给出可解释的结论",
+      "提供可视化界面与一键复现脚本"
+    ],
+    "constraints": {
+      "weeks": 16,
+      "budget_cny": 0.0,
+      "hardware": [
+        "普通笔记本",
+        "无独立显卡"
+      ],
+      "software": [
+        "Python 3.10+",
+        "无需数据库"
+      ]
+    },
+    "data_sources": [
+      {
+        "synthetic": "演示用合成 AQI/气象序列（由脚本生成，明确标注为合成数据）"
+      },
+      {
+        "todo": "真实数据待接入（如当地生态环境局公开 API / OpenAQ），接入后替换 data/raw"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R1",
+      "text": "能从公开数据构建可复现的数据集",
+      "type": "functional",
+      "priority": "must",
+      "source": "user",
+      "status": "confirmed"
+    },
+    {
+      "id": "R2",
+      "text": "实现基线与改进两类短时预测器并对比 MAE/RMSE",
+      "type": "functional",
+      "priority": "must",
+      "source": "user",
+      "status": "confirmed"
+    },
+    {
+      "id": "R3",
+      "text": "提供可视化页面与一键复现脚本",
+      "type": "functional",
+      "priority": "should",
+      "source": "user",
+      "status": "confirmed"
+    }
+  ],
+  "design": {
+    "scope": {
+      "in_scope": [],
+      "out_of_scope": [],
+      "deliverables": [],
+      "risks": []
+    },
+    "survey": {
+      "approaches": [],
+      "gaps": [],
+      "conclusion": ""
+    },
+    "architecture": {
+      "modules": [],
+      "tech_stack": [],
+      "milestones": [],
+      "data_flow": ""
+    },
+    "interfaces": [],
+    "metrics": [],
+    "experiments": [],
+    "runs": [],
+    "artifacts": []
+  },
+  "thesis": {
+    "outline": [],
+    "chapters": [],
+    "claims": [],
+    "citations": [],
+    "review": {
+      "issues": [],
+      "rounds": 0
+    },
+    "defense": {
+      "questions": []
+    }
+  },
+  "meta": {
+    "stage": "init",
+    "stages_done": [],
+    "gates": {},
+    "history": []
+  }
+}
