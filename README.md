@@ -1,40 +1,81 @@
-# gradswarm · 毕设双轨工作台
+<div align="center">
 
-**给一题目，产出「真能跑的工程」+「数字可溯源的论文」。**
+<h1>gradswarm</h1>
 
-![python](https://img.shields.io/badge/python-3.10%2B-blue) ![react](https://img.shields.io/badge/react-19-61dafb) ![backend](https://img.shields.io/badge/backend-纯标准库%20%C2%B7%20零框架-3c8772) ![mode](https://img.shields.io/badge/mock-0%20元%20离线可跑-success) ![license](https://img.shields.io/badge/license-MIT-black)
+<b>一个题目进去，两样东西出来：真能跑的工程 + 数字可溯源的论文</b>
 
-传统毕设工作台的问题是：生成的代码跑不起来，生成的论文数字对不上日志。gradswarm 把这两件事绑在同一份 `project.json` 上——**工程是真的执行的，论文只能引用真实执行留下的记录**，任何编造的数字都会在核验环节被拦下来。
+<p>
+<a href="#-界面一览">界面</a> ·
+<a href="#-流水线">流水线</a> ·
+<a href="#-快速开始">快速开始</a> ·
+<a href="#-接入大模型可选项">接入模型</a> ·
+<a href="#-学术诚信边界">诚信边界</a>
+</p>
 
-- **双轨并行**：设计轨（代码/实验/指标）与论文轨（章节/引用/答辩题）读同一份事实源，不各写各的。
-- **真跑**：`runner` 起子进程执行生成的工程，记录 `exit_code / duration_s / stdout_tail`，指标值只能来自这次执行。
-- **可溯源**：正文每个数字必须带 `{{claim:Cx}}` 标记并指向真实 evidence，核验不过就 `EXIT 1`。
-- **0 元起步**：默认 `mock` 离线跑通全链路，不联网、不读密钥；看到成品后再接大模型（DeepSeek / OpenAI / Kimi / 通义 / GLM / Groq / Ollama 皆可）。
-- **单机**：一个 Python 进程 + 一个浏览器页面，数据全部落本地 `runs/`，不上云。
+![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![react](https://img.shields.io/badge/react-19-61dafb)
+![backend](https://img.shields.io/badge/backend-纯标准库%20·%20零框架-3c8772)
+![offline](https://img.shields.io/badge/mock-0%20元%20离线可跑-success)
+![license](https://img.shields.io/badge/license-MIT-black)
 
-## 界面
+</div>
 
-仪表盘：左侧是当前 run 的题录，右侧是 9 个 agent / 8 道闸门的实时流水线，中间可直接「运行全流程」。
+> 传统毕设工作台的毛病是：生成的代码跑不起来，论文里的数字对不上日志。
+> gradswarm 把这两件事钉在同一份 `project.json` 上——**工程是真执行的，论文只能引用真实执行留下的记录**，编造的数字会在核验环节当场被拦。
 
-![仪表盘](docs/screenshots/dashboard.png)
+## 为什么不一样
 
-过程图：从题目 → 目标 → 调研 → 架构 → 产物 → 证据 → 论文，每一跳都标出数据来自 `project.json` 的哪个字段，空值显示「待填」而不是占位假数据。
+| | 常见做法 | gradswarm |
+|---|---|---|
+| 代码 | 模板套壳，注释漂亮但跑不起来 | `runner` 起子进程**真执行**，记录 `exit_code / duration_s / stdout_tail` |
+| 数字 | 论文里手写「提升 30%」 | 每个数字必须带 `{{claim:Cx}}` 标记并指向真实 evidence，核验不过即 `EXIT 1` |
+| 双轨 | 设计与论文各写各的，越写越不一致 | 两轨**读同一份事实源**，论文轨只读不写 |
+| 引用 | 编几篇像真的文献 | 过 Crossref / DataCite **存在性核验**，失败的标「（待核验）」 |
+| 启动成本 | 先买 API key 再说 | 默认 `mock` 离线跑通全链路，**0 元**看成品，满意再接模型 |
+| 数据 | 上传云端 | 单机一个 Python 进程，数据全落本地 `runs/` |
 
-![过程图](docs/screenshots/flow.png)
+一句话：**它不替你写论文，它盯着你别瞎写。**
 
-核验报告：claim 逐条对账、闸门逐道判定、引用逐条查存在性。全过才是 `EXIT 0`。
+## 界面一览
 
-![核验](docs/screenshots/verify.png)
+| 仪表盘 | 过程图 |
+|---|---|
+| ![仪表盘](docs/screenshots/dashboard.png) | ![过程图](docs/screenshots/flow.png) |
+| 当前 run 题录 + 9 个 agent / 8 道闸门的实时流水线，中间可直接「运行全流程」 | 题目 → 目标 → 调研 → 架构 → 产物 → 证据 → 论文，每跳标出字段来源，空值显示「待填」 |
 
-设计轨实际产出的可运行 Web 应用（向导新建「实验室设备借用与归还后台管理系统」后真跑出来的页面，不是设计稿）：
+| 核验报告 | 真实产出的可运行应用 |
+|---|---|
+| ![核验](docs/screenshots/verify.png) | ![产物](docs/screenshots/generated-web-app.png) |
+| claim 逐条对账、闸门逐道判定、引用逐条查存在性，全过才是 `EXIT 0` | 向导新建「实验室设备借用与归还后台管理系统」后**真跑出来**的页面，不是设计稿 |
 
-![产物](docs/screenshots/generated-web-app.png)
+## 流水线
+
+```mermaid
+flowchart LR
+  T([题目 yaml]) --> S1[scope 划界] --> S2[survey 调研] --> S3[architect 架构]
+  S3 --> S4[builder 生成工程] --> S5[runner 真执行]
+  S5 -->|写入 project.json| W1[writer 成章] --> W2[reviewer 审稿] --> W3[defender 答辩]
+  S1 -.-> G{{8 道闸门 g1–g8}}
+  S2 -.-> G
+  S3 -.-> G
+  S4 -.-> G
+  S5 -.-> G
+  W1 -.-> G
+  W2 -.-> G
+  W3 -.-> G
+  G -->|任一不过| FIX[返工对应 agent]
+  FIX --> S1
+  G -->|全过| OUT[(artifacts: code · figures · thesis.md/tex/docx)]
+  S5 --> OUT
+```
+
+编排器独占 meta，调度闸门与返工；**全部通过才允许导出成品**。
 
 ## 功能总览
 
-侧边栏把能力分成**功能**（面向毕设本身）与**系统**（面向平台配置）两组。
+侧边栏分两组：**功能**（面向毕设本身）、**系统**（面向平台配置）。
 
-### 功能（9 项）
+**功能 · 9 项**
 
 | 页面 | 路由 | 干什么 |
 |---|---|---|
@@ -43,12 +84,12 @@
 | 选题库 | `/topics` | 已生成过的题目与 run 索引，可回看、可复用 |
 | 过程图 | `/flow` | 题目到论文的证据链视图，逐节点标注字段来源 |
 | 文献发现 | `/discover` | 按题目检索文献、批量入库、核验存在性 |
-| 事实源 | `/source` | `project.json` 的结构化浏览（需求/模块/接口/指标/实验/产物） |
+| 事实源 | `/source` | `project.json` 结构化浏览（需求/模块/接口/指标/实验/产物） |
 | 核验 | `/verify` | EXIT 判定、8 闸门、溯源问题、占位拦截、引用待核验，支持 `?run=` 深链 |
 | 论文 | `/thesis` | 章节阅读、claim 标注入、导出 md / tex / docx |
 | 产物中心 | `/artifacts` | 代码、图表、日志、论文成品的统一出口 |
 
-### 系统（6 项）
+**系统 · 6 项**
 
 | 入口 | 干什么 |
 |---|---|
@@ -56,30 +97,12 @@
 | 智能体 | 每个 agent 的模型档位、温度、超时与提示词约束 |
 | 技能 | 内置技能开关（检索、绘图、代码生成等） |
 | 拦截规则 | 8 道闸门的阈值与 strict/lenient 策略 |
-| 运行日志 | 全阶段 `events.jsonl` 聚合视图，支持按 run 过滤 |
+| 运行日志 | 全阶段 `events.jsonl` 聚合视图，按 run 过滤 |
 | 系统配置 | 主题、语言、沙箱模式（subprocess / docker） |
-
-## 流水线
-
-```
-编排器 orchestrator（独占 meta，调度闸门与返工）
-├── 设计轨
-│   scope     划定 in/out of scope、交付物、风险        → g1
-│   survey    技术路线调研与方案对比（方案数阈值可配）    → g2
-│   architect 模块划分、接口契约、选型与里程碑            → g3
-│   builder   生成可运行工程（Web / IC RTL / 数据流水线） → g4
-│   runner    子进程真执行，回填真实指标                 → g5
-└── 论文轨（只读事实源）
-    writer    按模板成章，每个数字写 claim 标记          → g6
-    reviewer  审稿，blocker 必须清零                    → g7
-    defender  生成答辩问题与建议答法（≥10 条）          → g8
-```
-
-8 道闸门任一不通过即 `EXIT 1`，编排器把问题回灌给对应 agent 返工；全部通过才允许导出成品。
 
 ## 快速开始
 
-### 方式一：Docker（推荐，一条命令）
+### Docker（推荐，一条命令）
 
 ```bash
 git clone https://github.com/lookme1111/gradswarm-v4.git
@@ -90,67 +113,47 @@ docker compose up -d --build
 
 `runs/`、`.env` 通过 compose 挂载到宿主机，容器重启不丢数据。
 
-### 方式二：本地 Python（Windows）
+### 本地 Python
 
-```powershell
+```bash
 git clone https://github.com/lookme1111/gradswarm-v4.git
 cd gradswarm-v4
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-python -m gradswarm doctor            # 环境自检
-python webapp/server.py --port 8765   # 打开 http://127.0.0.1:8765
 ```
 
-### 方式二：本地 Python（macOS / Linux）
+| 平台 | 激活与启动 |
+|---|---|
+| Windows | `.\.venv\Scripts\Activate.ps1` → `python -m gradswarm doctor` → `python webapp/server.py --port 8765` |
+| macOS / Linux | `source .venv/bin/activate` → `python -m gradswarm doctor` → `python webapp/server.py --port 8765` |
+
+> 后端是**纯标准库**实现（`http.server` + `ThreadingHTTPServer`），不需要 FastAPI/uvicorn；只有 pydantic / pyyaml / jinja2 / requests / matplotlib / python-docx 六个依赖。前端产物已随仓库提供，**不装 Node 也能用界面**。
+
+需要二次开发前端时：
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python3 -m gradswarm doctor
-python3 webapp/server.py --port 8765
-```
-
-> 后端是**纯标准库**实现（`http.server` + `ThreadingHTTPServer`），不需要 FastAPI/uvicorn；只用 pydantic / pyyaml / jinja2 / requests / matplotlib / python-docx 六个依赖。前端产物已随仓库提供，不装 Node 也能直接用界面。
-
-### 前端二次开发
-
-```bash
-cd frontend
-npm install
-npm run dev     # http://localhost:3015，自动代理到 8765 后端
+cd frontend && npm install
+npm run dev     # http://localhost:3015，自动代理到 8765
 npm run build   # 产出 dist/，后端直接托管
 ```
 
-## 接入大模型（可选）
+## 接入大模型（可选项）
 
-不接模型就一直用 `mock`：全链路能跑、产物结构完整，但 `builder` 给的是通用数据流水线参考实现，**不会**按你的专业生成领域专用工程。
+不接模型就一直 `mock`：全链路能跑、产物结构完整，但 `builder` 给的是通用数据流水线参考实现，**不会**按你的专业生成领域专用工程。
+接上模型后 `live` 模式才贴合题目：模型产出业务信息结构（表名、字段、接口、指标），模板再渲染成可运行工程与成章论文。
 
-接上模型后 `live` 模式才贴合题目：由模型产出业务信息结构（表名、字段、接口、指标），再由模板渲染成可运行工程与成章论文。
+**图形界面接（最省事）**：右上角齿轮 →「模型接入」→ 选服务商（DeepSeek / OpenAI / Kimi·Moonshot / 通义千问 / 智谱 GLM / Groq / Ollama 本地 / 自定义 OpenAI 兼容端点）→ 填 key → 获取模型列表 → 测试连接 → 保存并启用。
 
-### 图形界面接（最省事）
-
-1. 打开右上角齿轮，进「模型接入」
-2. 选服务商（DeepSeek / OpenAI / Kimi·Moonshot / 通义千问 / 智谱 GLM / Groq / Ollama 本地 / 自定义 OpenAI 兼容端点）
-3. 填 API Key → 点「获取模型列表」挑模型 → 点「测试连接」
-4. 点「保存并启用」，配置写入 `.env` 的 `OPENAI_*` 并激活 `openai_any` 档
-
-### 手写 `.env` 接
-
-```bash
-cp .env.example .env
-```
+**手写 `.env` 接**：
 
 ```ini
-# 任选其一，填完即用
 OPENAI_API_KEY=sk-xxx
 OPENAI_BASE_URL=https://api.deepseek.com/
 OPENAI_MODEL=deepseek-chat
 
-GEMINI_API_KEY=xxx            # 免费层，主力写正文
-GROQ_API_KEY=xxx              # 免费层，廉价档打标签
-OLLAMA_BASE_URL=http://localhost:11434/v1   # 本地兜底，断网可用
+# 或：免费层/本地兜底，任选其一
+GEMINI_API_KEY=xxx
+GROQ_API_KEY=xxx
+OLLAMA_BASE_URL=http://localhost:11434/v1
 ```
 
 ```powershell
@@ -171,8 +174,8 @@ python -m gradswarm init --topic config/topics/my_topic.yaml --run-dir runs/my -
 python -m gradswarm all --run-dir runs/my --profile openai_any
 ```
 
-- 换学校模板：复制 `templates/thesis/generic/` 为 `templates/thesis/<学校>/`，改 `template.yaml` 与 `thesis.tex.j2`，题目里 `school_template` 指向它。
-- 换引用格式：题目里 `citation_style: gbt7714 | apa`。
+- 换学校模板：复制 `templates/thesis/generic/` 为 `templates/thesis/<学校>/`，改 `template.yaml` 与 `thesis.tex.j2`，题目里 `school_template` 指向它
+- 换引用格式：题目里 `citation_style: gbt7714 | apa`
 
 ## 产物结构
 
@@ -188,7 +191,7 @@ runs/<run_id>/
     └── thesis/thesis.md|tex|docx # 交稿件（docx 可直接打印；有 xelatex 时附 pdf）
 ```
 
-**交稿**：`artifacts/thesis/thesis.docx`。要 PDF 就装 xelatex + Noto Serif CJK SC 后在 `artifacts/thesis/` 连编两遍。
+**交稿**：`artifacts/thesis/thesis.docx`。要 PDF 就装 xelatex + Noto Serif CJK SC，在 `artifacts/thesis/` 连编两遍。
 
 ## CLI 速查
 
@@ -196,7 +199,7 @@ runs/<run_id>/
 |---|---|
 | `gradswarm doctor` | 环境与依赖自检 |
 | `gradswarm init --topic <yaml> --run-dir <dir> --mode mock\|live --profile <p>` | 初始化 run |
-| `gradswarm all --run-dir <dir> --mock` | 跑完整双轨 |
+| `gradswarm all --run-dir <dir> [--mock]` | 跑完整双轨 |
 | `gradswarm plan\|build\|run\|write\|review\|defend --run-dir <dir>` | 单阶段执行 |
 | `gradswarm export --run-dir <dir>` | 渲染 md/tex/docx/图表 |
 | `gradswarm verify --run-dir <dir> [--offline]` | 溯源与引用核验 |
@@ -220,7 +223,7 @@ schemas/            project.schema.json 与示例
 tests/              pytest（core / agents / render / verify）
 ```
 
-更细的模块契约见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
+模块契约见 [`ARCHITECTURE.md`](ARCHITECTURE.md)。
 
 ## 自测
 
@@ -229,7 +232,7 @@ pip install -r requirements.txt
 pytest -q
 ```
 
-一组真实回归（本机实测）：
+一组本机实测的端到端回归：
 
 ```powershell
 python -m gradswarm init --topic config/topics/demo_airq.yaml --run-dir runs/smoke --mode mock
@@ -244,17 +247,17 @@ python -m gradswarm verify --run-dir runs/smoke --offline
 |---|---|---|
 | `运行目录里没有 project.json` | 没 `init` 或 `--run-dir` 写错 | 先 `gradswarm init` |
 | `题目文件 xxx.yaml 不存在` | topic 路径错 | 从 `config/topics/demo_airq.yaml` 复制 |
-| live 报 401/403/额度不足 | key 没填/填错/额度用完 | 退回 `--mock` 跑通，再查 `.env` |
+| live 报 401/403/额度不足 | key 没填 / 填错 / 额度用完 | 退回 `--mock` 跑通，再查 `.env` |
 | `PDF 编译失败，先用 docx 交稿` | 缺 xelatex 或中文字体 | 交 docx；装 Noto Serif CJK SC 后重编 |
 | 界面 502 / 空白 | 后端没起或端口被占 | `python webapp/server.py --port 8765` |
 
 ## 学术诚信边界
 
-- 论文轨**只读** `project.json`，不得自行编造数字；每个数字必须来自 `design.metrics / experiments / runs` 并带 claim 标记。
-- 引用必须经 Crossref / DataCite 存在性核验，失败的标「（待核验）」，不伪装成已发表文献。
-- 不确定的留 `TODO-待填`，平台不生成假数据；演示合成数据在正文标注「演示数据」。
-- 封面学校、姓名、学号、指导教师等一律占位，由本人据实填写。
-- **本工具是写作与工程脚手架，产出需本人复核并对内容负责**；不要用它提交未经验证的结论。
+- 论文轨**只读** `project.json`，不得自行编造数字；每个数字必须来自 `design.metrics / experiments / runs` 并带 claim 标记
+- 引用必须经 Crossref / DataCite 存在性核验，失败的标「（待核验）」，不伪装成已发表文献
+- 不确定的留 `TODO-待填`，平台不生成假数据；演示合成数据在正文标注「演示数据」
+- 封面学校、姓名、学号、指导教师等一律占位，由本人据实填写
+- **本工具是写作与工程脚手架，产出需本人复核并对内容负责**；不要用它提交未经验证的结论
 
 ## Roadmap
 
@@ -265,7 +268,7 @@ python -m gradswarm verify --run-dir runs/smoke --offline
 
 ## 贡献
 
-Issue / PR 都欢迎。提交前请保证 `pytest -q` 全绿，并遵守上面两条硬规则：不引入新依赖、不伪造数据。
+Issue / PR 都欢迎。提交前请保证 `pytest -q` 全绿，并遵守两条硬规则：**不引入新依赖、不伪造数据**。
 
 ## License
 
