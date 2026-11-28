@@ -198,9 +198,9 @@ runs/<run_id>/
 | 命令 | 作用 |
 |---|---|
 | `gradswarm doctor` | 环境与依赖自检 |
-| `gradswarm init --topic <yaml> --run-dir <dir> --mode mock\|live --profile <p>` | 初始化 run |
+| `gradswarm init --topic <yaml> --run-dir <dir> --mode mock / live --profile <p>` | 初始化 run |
 | `gradswarm all --run-dir <dir> [--mock]` | 跑完整双轨 |
-| `gradswarm plan\|build\|run\|write\|review\|defend --run-dir <dir>` | 单阶段执行 |
+| `gradswarm plan / build / run / write / review / defend --run-dir <dir>` | 单阶段执行 |
 | `gradswarm export --run-dir <dir>` | 渲染 md/tex/docx/图表 |
 | `gradswarm verify --run-dir <dir> [--offline]` | 溯源与引用核验 |
 | `gradswarm status --run-dir <dir> [--json]` | 进度与计数 |
