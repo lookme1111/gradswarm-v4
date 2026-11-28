@@ -50,17 +50,28 @@
 
 ## 流水线
 
-```mermaid
-flowchart TD
-  T[题目 yaml] --> S1[scope 划界 · g1] --> S2[survey 调研 · g2] --> S3[architect 架构 · g3] --> S4[builder 生成工程 · g4] --> S5[runner 真执行 · g5]
-  S5 --> W1[writer 成章 · g6] --> W2[reviewer 审稿 · g7] --> W3[defender 答辩 · g8]
-  S5 --> OUT[artifacts 产物]
-  W3 --> OUT
-  G[任一闸门不过] -. 回灌返工 .-> FIX[对应 agent 重做]
-  FIX --> S1
+```
+题目 yaml
+   │
+   ├─ 设计轨 ─ scope(g1) → survey(g2) → architect(g3) → builder(g4) → runner(g5)
+   │                                                                    │
+   │                                                        project.json（唯一事实源）
+   │                                                                    │
+   └─ 论文轨 ─────── writer(g6) → reviewer(g7) → defender(g8) ───────────┴──→ artifacts/
 ```
 
-编排器独占 meta，调度闸门与返工；**全部通过才允许导出成品**。
+| # | 阶段 | 干什么 | 闸门 |
+|---|---|---|---|
+| 1 | `scope` | 划定 in/out of scope、交付物、风险 | g1 |
+| 2 | `survey` | 技术路线调研与方案对比（方案数阈值可配） | g2 |
+| 3 | `architect` | 模块划分、接口契约、选型与里程碑 | g3 |
+| 4 | `builder` | 生成可运行工程（Web / IC RTL / 数据流水线） | g4 |
+| 5 | `runner` | 子进程**真执行**，回填真实指标 | g5 |
+| 6 | `writer` | 按模板成章，每个数字写 claim 标记（只读事实源） | g6 |
+| 7 | `reviewer` | 审稿，blocker 必须清零 | g7 |
+| 8 | `defender` | 生成答辩问题与建议答法（≥10 条） | g8 |
+
+编排器独占 meta、调度闸门与返工；**任一闸门不过即 `EXIT 1`，全部通过才允许导出成品**。
 
 ## 功能总览
 
