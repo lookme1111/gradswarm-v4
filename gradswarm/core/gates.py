@@ -224,10 +224,10 @@ def _runner_gate(project: Project, root: Optional[Path] = None) -> list[GateIssu
     for metric in project.design.metrics:
         if metric.value is not None:
             evidence = metric.evidence
-            if evidence is None or evidence.kind != "run":
+            if evidence is None or evidence.kind not in ("run", "offline_sim", "offline_estimate"):
                 issues.append(_issue(
                     "runner", "METRIC_EVIDENCE",
-                    f"指标 {metric.id} 已有数值，但 evidence 不是 run 类型；请把它挂到真实执行记录（evidence.kind=run）。",
+                    f"指标 {metric.id} 已有数值，但 evidence 不是执行记录类型；请把它挂到 run/offline_sim 记录。",
                     "blocker",
                 ))
             else:

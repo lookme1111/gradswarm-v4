@@ -15,6 +15,7 @@ import yaml
 from pydantic import BaseModel
 
 from ..base import BaseAgent, Context
+from . import codegen
 
 ROOT = Path(__file__).resolve().parents[3]
 REFS_PATH = ROOT / "gradswarm" / "knowledge" / "references.yaml"
@@ -196,6 +197,116 @@ class SurveyAgent(BaseAgent):
         return approaches, gaps, conclusion
 
     def _survey_ic(self, topic) -> tuple[list, list, str]:
+        kind = codegen.select_ic_kind(topic.title)
+        if kind == "dds":
+            return self._survey_dds(topic)
+        if kind == "uart":
+            return self._survey_uart(topic)
+        return self._survey_riscv(topic)
+
+    def _survey_dds(self, topic) -> tuple[list, list, str]:
+        title = topic.title
+        approaches = [
+            {
+                "id": "A1",
+                "name": "专用 DDS 芯片（AD9833/AD9850 等）",
+                "summary": f"针对「{title}」，采用集成 DDS 芯片，片内集成相位累加与波形表，外围配置即可输出。",
+                "pros": ["集成度高、相位噪声与杂散指标好", "开发以寄存器配置为主，上手快"],
+                "cons": ["需采购专用芯片，违背零预算约束", "功能与位宽固化、不可重构，难以体现设计深度"],
+                "relevance": "mid",
+                "citations": [],
+            },
+            {
+                "id": "A2",
+                "name": "模拟锁相环（PLL）频率合成",
+                "summary": "以压控振荡器加锁相环实现频率合成，是经典的模拟频率合成路线。",
+                "pros": ["技术成熟、相位噪声低", "输出频率范围宽"],
+                "cons": ["频率切换慢、相位不连续", "模拟器件多、体积大，数字化与集成度低"],
+                "relevance": "low",
+                "citations": [],
+            },
+            {
+                "id": "A3",
+                "name": "基于 FPGA 的直接数字频率合成（相位累加 + 波形查找表）",
+                "summary": "在 FPGA 内以相位累加器按频率控制字累加相位，再经波形映射输出三角/方波/正弦，全数字、参数化。",
+                "pros": ["频率分辨率高、切换快且相位连续", "全数字可重构，开源 EDA 工具链即可仿真综合，零预算可交付"],
+                "cons": ["输出受相位位宽与查找表深度影响，存在量化杂散", "需自行设计累加与波形映射并完成验证"],
+                "relevance": "high",
+                "citations": [],
+            },
+            {
+                "id": "A4",
+                "name": "MCU 软件 DDS（定时器 + DAC 软件生成）",
+                "summary": "用单片机定时器中断软件更新相位并经 DAC 输出波形，以软件方式实现 DDS。",
+                "pros": ["实现简单、修改灵活", "硬件成本低、无需可编程逻辑"],
+                "cons": ["受 CPU 指令速度限制，输出频率与采样率低", "占用处理器、波形精度与实时性差"],
+                "relevance": "mid",
+                "citations": [],
+            },
+        ]
+        gaps = [
+            "离线 mock 模式未联网检索，近年 DDS 相位抖动与杂散抑制的改进工作待 live 模式补充。",
+            "量化杂散与频率分辨率需以实际仿真波形和综合资源报告为准，mock 阶段仅为规划。",
+        ]
+        conclusion = (
+            "结合零预算、可重构与可验证的约束，采用 A3 基于 FPGA 的直接数字频率合成方案，"
+            "以参数化相位累加与波形映射实现多波形、频率可调，并以仿真波形与资源报告量化分辨率、"
+            "时延与面积；A1 需采购芯片、A2 数字化程度低，均不纳入本期实现。"
+        )
+        return approaches, gaps, conclusion
+
+    def _survey_uart(self, topic) -> tuple[list, list, str]:
+        title = topic.title
+        approaches = [
+            {
+                "id": "A1",
+                "name": "专用 UART 芯片（8250/16550 等）",
+                "summary": f"针对「{title}」，采用成熟的通用异步收发器芯片，外接即可完成串并转换。",
+                "pros": ["功能成熟稳定、兼容性好", "无需自行设计收发逻辑"],
+                "cons": ["需外部器件、增加板级面积与成本", "功能固化、波特率与缓冲不可按需重构"],
+                "relevance": "mid",
+                "citations": [],
+            },
+            {
+                "id": "A2",
+                "name": "软件模拟串口（GPIO bit-banging）",
+                "summary": "用通用 GPIO 由软件按位翻转电平模拟异步时序，不依赖专用硬件控制器。",
+                "pros": ["不占用硬件资源、引脚分配灵活", "实现门槛低、便于快速验证"],
+                "cons": ["时序精度受中断抖动影响、易出错", "占用 CPU，波特率受限且难以稳定连续收发"],
+                "relevance": "low",
+                "citations": [],
+            },
+            {
+                "id": "A3",
+                "name": "基于 FPGA 的硬件 UART 控制器（波特率时钟 + 收发状态机 + 数据缓冲）",
+                "summary": "在 FPGA 内以波特率时钟发生器、发送/接收有限状态机和数据缓冲构建可配置 UART，硬件并行、时序精确。",
+                "pros": ["时序由硬件保证、波特率可配置", "可与其他逻辑单片集成、可重构，开源工具链即可验证"],
+                "cons": ["需自行设计状态机并处理亚稳态与采样", "缓冲深度与误码校验需在验证中覆盖"],
+                "relevance": "high",
+                "citations": [],
+            },
+            {
+                "id": "A4",
+                "name": "高速串行总线 / 桥接方案（USB、SPI 转串口）",
+                "summary": "以 USB 或 SPI 等高速总线经桥接芯片转换为异步串口，追求更高带宽与通用性。",
+                "pros": ["带宽高、可扩展多路与高速通信", "生态与协议栈丰富"],
+                "cons": ["协议复杂、需额外收发器或 IP 核", "对简单异步通信属过度设计，偏离题目重点"],
+                "relevance": "low",
+                "citations": [],
+            },
+        ]
+        gaps = [
+            "离线 mock 模式未联网检索，近年 UART 误码校验与亚稳态处理的工程实践待 live 模式补充。",
+            "波特率误差与资源占用需以实际仿真和综合报告为准，mock 阶段仅为规划。",
+        ]
+        conclusion = (
+            "结合零预算、单片集成与可验证的约束，采用 A3 基于 FPGA 的硬件 UART 控制器，"
+            "以波特率时钟加收发状态机实现可配置异步通信，并以仿真波形与资源报告量化时延与面积；"
+            "A1 需外部器件、A2 时序不稳、A4 过度设计，均不纳入本期实现。"
+        )
+        return approaches, gaps, conclusion
+
+    def _survey_riscv(self, topic) -> tuple[list, list, str]:
         title = topic.title
         approaches = [
             {

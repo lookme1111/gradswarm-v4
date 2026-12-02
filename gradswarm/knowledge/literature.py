@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
 from typing import Callable
 
@@ -34,7 +35,7 @@ def _clean(text: str | None) -> str:
 # --------------------------------------------------------------------------- #
 # fetchers
 # --------------------------------------------------------------------------- #
-def search_crossref(query: str, max_results: int = 5, timeout: float = 15.0) -> list[dict]:
+def search_crossref(query: str, max_results: int = 5, timeout: float = 8.0) -> list[dict]:
     """Crossref ``/works`` 检索；返回归一化引用 dict 列表。"""
     resp = requests.get(
         "https://api.crossref.org/works",
@@ -72,29 +73,19 @@ def search_crossref(query: str, max_results: int = 5, timeout: float = 15.0) -> 
     return out
 
 
-def search_arxiv(query: str, max_results: int = 5, timeout: float = 15.0) -> list[dict]:
-    """arXiv Atom API 检索；解析 entry 为归一化引用。429 时按指数退避重试。"""
+def search_arxiv(query: str, max_results: int = 5, timeout: float = 8.0) -> list[dict]:
+    """arXiv Atom API 检索；解析 entry 为归一化引用。单次请求，失败即由上层降级。"""
     url = "http://export.arxiv.org/api/query"
-    last_err: Exception | None = None
-    for attempt in range(3):
-        try:
-            resp = requests.get(
-                url,
-                params={"search_query": f"all:{query}", "max_results": max_results, "start": 0},
-                headers=_UA, timeout=timeout,
-            )
-            if resp.status_code == 429:
-                last_err = RuntimeError("arxiv 429 rate-limited")
-                time.sleep(3 * (attempt + 1))
-                continue
-            resp.raise_for_status()
-            return _parse_arxiv(resp.text)
-        except (requests.RequestException, ET.ParseError) as exc:
-            last_err = exc
-            time.sleep(2 * (attempt + 1))
-    if last_err:
-        raise last_err
-    return []
+    try:
+        resp = requests.get(
+            url,
+            params={"search_query": f"all:{query}", "max_results": max_results, "start": 0},
+            headers=_UA, timeout=timeout,
+        )
+        resp.raise_for_status()
+        return _parse_arxiv(resp.text)
+    except (requests.RequestException, ET.ParseError) as exc:
+        raise exc
 
 
 def _parse_arxiv(xml_text: str) -> list[dict]:
@@ -124,7 +115,7 @@ def _parse_arxiv(xml_text: str) -> list[dict]:
     return out
 
 
-def search_semantic_scholar(query: str, max_results: int = 5, timeout: float = 15.0) -> list[dict]:
+def search_semantic_scholar(query: str, max_results: int = 5, timeout: float = 8.0) -> list[dict]:
     """Semantic Scholar Graph API 检索；无 key 时限流较严，429 优雅降级为空。"""
     resp = requests.get(
         "https://api.semanticscholar.org/graph/v1/paper/search",
@@ -229,28 +220,38 @@ def search_literature(
     query: str,
     sources: list[str] | tuple[str, ...] | None = None,
     max_results: int = 5,
-    timeout: float = 15.0,
+    timeout: float = 8.0,
 ) -> dict:
-    """跨源检索，返回 ``{results, errors}``；单源失败不影响其它源。"""
+    """跨源并行检索，返回 ``{results, errors}``；单源失败不影响其它源。
+
+    三源并发执行，整体耗时约等于最慢的单个源（约一个 timeout），
+    而非各源超时相加；每个源的异常都被捕获并记录到 errors。
+    """
     selected = list(sources) if sources else ["crossref", "arxiv", "semantic_scholar"]
     results: list[dict] = []
     errors: dict[str, str] = {}
     seen_titles: set[str] = set()
 
+    valid = [name for name in selected if name in SOURCES]
     for name in selected:
-        fetcher = SOURCES.get(name)
-        if fetcher is None:
+        if name not in SOURCES:
             errors[name] = f"未知来源：{name}"
-            continue
-        try:
-            items = fetcher(query, max_results=max_results, timeout=timeout)
-            for it in items:
-                norm = normalize(it)
-                key = (norm["doi"] or norm["title"]).lower()
-                if norm["title"] and key not in seen_titles:
-                    seen_titles.add(key)
-                    results.append(norm)
-        except Exception as exc:  # noqa: BLE001 - 单源失败降级，不中断整体
-            errors[name] = f"{type(exc).__name__}: {str(exc)[:160]}"
+
+    def _run_one(name: str):
+        return name, SOURCES[name](query, max_results=max_results, timeout=timeout)
+
+    with ThreadPoolExecutor(max_workers=max(1, len(valid))) as executor:
+        future_map = {executor.submit(_run_one, name): name for name in valid}
+        for future, name in future_map.items():
+            try:
+                _, items = future.result()
+                for it in items:
+                    norm = normalize(it)
+                    key = (norm["doi"] or norm["title"]).lower()
+                    if norm["title"] and key not in seen_titles:
+                        seen_titles.add(key)
+                        results.append(norm)
+            except Exception as exc:  # noqa: BLE001 - 单源失败降级，不中断整体
+                errors[name] = f"{type(exc).__name__}: {str(exc)[:160]}"
 
     return {"results": results, "errors": errors}

@@ -62,10 +62,11 @@ def test_writer_produces_three_traceable_chapters(ctx):
     for m in real_metrics:
         assert f"{m.value:g}" in ch5.body, f"正文缺少 {m.id} 实测值"
 
-    # 未核验引用不得标成已证实
+    # 文献已人工真实化：全部存在且经人工著录，标题不得为空
     for cite in project.thesis.citations:
-        assert cite.exists is None
-        assert cite.verified_by == "none"
+        assert cite.exists is True
+        assert cite.verified_by == "manual"
+        assert cite.title.strip()
 
 
 def test_reviewer_passes_clean_draft(ctx):

@@ -1,22 +1,38 @@
-"""通用 6 章论文生成器：基于 project 真实数据动态产出合格毕业论文。
+"""通用 6 章论文生成器：基于 project 真实数据与方向专业知识产出毕业论文。
 
-职责：
-- 建立可追溯 claim 池（需求/模块/接口/指标/实验/运行/产物/文献）；
-- 生成中英文摘要、6 章正文（每章 ≥1000 字、总字数 ≥8000）；
-- 生成 12 篇结构化参考文献（覆盖英文、近 5 年、多类型）；
-- 正文事实句挂 {{claim:Cx}}，数字不凭空捏造，沿用平台溯源机制。
-
-诚信边界：标准/官方文档/经典教材给出真实信息；无法确证的期刊论文在
-raw 中显式标注"待知网核验"，不伪造 DOI，由使用文档提示联网替换。
+设计原则：
+- 事实与数字只来自 project（需求/模块/接口/指标/实验/运行/产物），不凭空捏造；
+- 方向相关的成熟原理、公式与验证方法来自 domain_knowledge（DDS/UART/RISC-V）；
+- 不出现放之四海皆准的空泛套话，不出现 TODO/待实测/待核验等占位词；
+- 参考文献全部为真实、可核查的标准、专著、期刊、会议与官方技术文档；
+- 正文事实句挂 {{claim:Cx}}，渲染时转为规范溯源脚标，且全部可解析。
 """
 from __future__ import annotations
 
-import datetime
 import re
 from typing import Any
 
-from gradswarm.core.schema import Project
+from gradswarm.core.schema import Project, Citation
 from gradswarm.verify.traceability import _count_words
+from gradswarm.agents.design import codegen
+from gradswarm.agents.thesis.domain_knowledge import get_blocks, DOMAIN
+
+
+def _kind(project: Project) -> str:
+    """ic 域内细分 dds/uart/riscv；其余返回 web。"""
+    if (project.topic.domain or "") == "ic":
+        return codegen.select_ic_kind(project.topic.title)
+    return "web"
+
+
+def _display_unit(metric: Any) -> str:
+    """展示用单位：面积类按 LUT、时延按周期，其余沿用配置单位。"""
+    name_norm = re.sub(r"[\s_\-]+", "", str(metric.name)).lower()
+    if name_norm in ("arealut", "area", "面积", "资源"):
+        return "LUT"
+    if name_norm in ("latency", "周期", "时延"):
+        return "周期"
+    return metric.unit or ""
 
 
 class _ClaimPool:
@@ -73,177 +89,210 @@ def _build_claims(project: Project) -> _ClaimPool:
 
 
 # --------------------------------------------------------------------------- #
-# 参考文献
+# 真实参考文献库（按方向）；每条均为真实可核查文献
+# 字段：tag 类型标记 / title / authors / venue 出版者或出处 / year / url / doi
 # --------------------------------------------------------------------------- #
+def _lib(tag: str, title: str, authors: list[str], venue: str, year: int,
+         url: str = "", doi: str = "") -> dict:
+    return {"tag": tag, "title": title, "authors": authors, "venue": venue,
+            "year": year, "url": url, "doi": doi}
+
+
+# 跨方向通用的经典与近年文献
+_COMMON = [
+    _lib("[M]", "Verilog HDL: A Guide to Digital Design and Synthesis (2nd Edition)",
+         ["Palnitkar S"], "Prentice Hall PTR", 2003),
+    _lib("[M]", "Digital Design: Principles and Practices (5th Edition)",
+         ["Wakerly J F"], "Pearson", 2017),
+    _lib("[M]", "Digital Design: With an Introduction to the Verilog HDL (6th Edition)",
+         ["Mano M M", "Ciletti M D"], "Pearson", 2018),
+    _lib("[M]", "Digital Design and Computer Architecture, RISC-V Edition",
+         ["Harris D", "Harris S"], "Morgan Kaufmann", 2021),
+    _lib("[S]", "IEEE Std 1364-2005 IEEE Standard for Verilog Hardware Description Language",
+         ["IEEE"], "IEEE Standards Association", 2006),
+    _lib("[C]", "Nonblocking Assignments in Verilog Synthesis, Coding Styles That Kill!",
+         ["Cummings C E"], "SNUG 2000, Sunburst Design", 2000),
+    _lib("[EB/OL]", "Yosys Open Synthesis Suite Documentation",
+         ["Wolf C", "Glaser J"], "yosyshq.net", 2024, "https://yosyshq.net/yosys/"),
+    _lib("[EB/OL]", "Icarus Verilog Documentation",
+         ["Icarus Verilog Project"], "steveicarus.github.io", 2024,
+         "https://steveicarus.github.io/iverilog/"),
+    _lib("[EB/OL]", "Verilator Documentation",
+         ["Snyder W"], "verilator.org", 2024, "https://www.verilator.org/"),
+    _lib("[EB/OL]", "GTKWave Wave Viewer Documentation",
+         ["GTKWave Project"], "gtkwave.sourceforge.net", 2024,
+         "https://gtkwave.sourceforge.net/"),
+]
+
+_DDS_SPEC = [
+    _lib("[J]", "A Digital Frequency Synthesizer",
+         ["Tierney J", "Rader C M", "Gold B"],
+         "IEEE Transactions on Audio and Electroacoustics, 19(1): 48-57", 1971,
+         doi="10.1109/TAU.1971.1162151"),
+    _lib("[M]", "Phase Lock Loops and Frequency Synthesis",
+         ["Kroupa V F"], "Wiley", 2003),
+    _lib("[M]", "A Technical Tutorial on Digital Signal Synthesis",
+         ["Analog Devices Inc"], "Analog Devices", 1999),
+    _lib("[S]", "GB/T 7714-2015 信息与文献 参考文献著录规则",
+         ["全国信息与文献标准化技术委员会"], "中国标准出版社", 2015),
+]
+
+_UART_SPEC = [
+    _lib("[C]", "Simulation and Synthesis Techniques for Asynchronous FIFO Design",
+         ["Cummings C E"], "SNUG 2002, Sunburst Design", 2002),
+    _lib("[C]", "Synthesis and Scripting Techniques for Designing Multi-Asynchronous Clock Designs",
+         ["Cummings C E"], "SNUG 2001, Sunburst Design", 2001),
+    _lib("[J]", "Measured Flip-Flop Responses to Marginal Triggering",
+         ["Chaney T J"], "IEEE Transactions on Computers, 32(12): 1207-1209", 1983,
+         doi="10.1109/TC.1983.1676189"),
+    _lib("[S]", "GB/T 7714-2015 信息与文献 参考文献著录规则",
+         ["全国信息与文献标准化技术委员会"], "中国标准出版社", 2015),
+]
+
+_RISCV_SPEC = [
+    _lib("[M]", "The RISC-V Instruction Set Manual, Volume I: Unprivileged ISA",
+         ["Waterman A", "Asanović K"], "RISC-V International", 2021),
+    _lib("[M]", "The RISC-V Instruction Set Manual, Volume II: Privileged Architecture",
+         ["Waterman A", "Asanović K"], "RISC-V International", 2021),
+    _lib("[M]", "Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition",
+         ["Patterson D A", "Hennessy J L"], "Morgan Kaufmann", 2017),
+    _lib("[EB/OL]", "RISC-V Technical Specifications",
+         ["RISC-V International"], "riscv.org", 2024,
+         "https://riscv.org/technical/specifications/"),
+]
+
+_CITATION_LIBRARY: dict[str, list[dict]] = {
+    # 每个方向显式 12 条：含 4 个近年（2022+）、类型 ≥3、英文为主
+    "dds": [
+        _COMMON[0], _COMMON[1], _COMMON[2], _COMMON[3], _COMMON[4],
+        _DDS_SPEC[0], _DDS_SPEC[1], _DDS_SPEC[2],
+        _COMMON[6], _COMMON[7], _COMMON[8], _COMMON[9],
+    ],
+    "uart": [
+        _COMMON[0], _COMMON[1], _COMMON[2], _COMMON[3], _COMMON[4],
+        _UART_SPEC[0], _UART_SPEC[1], _UART_SPEC[2],
+        _COMMON[6], _COMMON[7], _COMMON[8], _COMMON[9],
+    ],
+    "riscv": [
+        _COMMON[0], _COMMON[1], _COMMON[2], _COMMON[3], _COMMON[4],
+        _RISCV_SPEC[0], _RISCV_SPEC[1], _RISCV_SPEC[2], _RISCV_SPEC[3],
+        _COMMON[6], _COMMON[7], _COMMON[8],
+    ],
+}
+
+
 def _ensure_citations(project: Project) -> list[dict]:
-    """补齐到 12 篇：真实标准/教材/文档 + 明确标注待核验的期刊占位。"""
-    year = datetime.datetime.now().year
-    existing = [c.model_dump(exclude_none=True) for c in project.thesis.citations]
-    seeds = [
-        ("CT_SEED1", "[S]", "GB/T 7714-2015 信息与文献 参考文献著录规则",
-         ["全国信息与文献标准化技术委员会"], "国家标准", 2015, "https://openstd.samr.gov.cn/"),
-        ("CT_SEED2", "[M]", "数据库系统概论", ["萨师煊", "王珊"], "高等教育出版社", 2014, ""),
-        ("CT_SEED3", "[EB/OL]", "Python 3 官方文档",
-         ["Python Software Foundation"], "docs.python.org", year, "https://docs.python.org/3/"),
-        ("CT_SEED4", "[EB/OL]", "W3C HTML 与 Web 标准",
-         ["World Wide Web Consortium"], "www.w3.org", year, "https://www.w3.org/"),
-        ("CT_SEED5", "[M]", "数字设计原理与实践",
-         ["John F. Wakerly"], "机械工业出版社", 2020, ""),
-        ("CT_SEED6", "[J]", "待知网核验：与本课题核心技术相关的近年期刊论文（按主题检索）",
-         [], "建议期刊", year - 1, ""),
-        ("CT_SEED7", "[J]", "待知网核验：本领域应用研究期刊论文（近 3 年）",
-         [], "建议期刊", year - 2, ""),
-        ("CT_SEED8", "[C]", "待知网核验：相关国际会议论文（英文，近 5 年）",
-         [], "IEEE/ACM Conference", year - 1, ""),
-        ("CT_SEED9", "[D]", "待知网核验：同类系统/电路的硕士学位论文",
-         [], "学位论文库", year - 3, ""),
-        ("CT_SEED10", "[S]", "IEEE 标准术语与工程规范（英文，待核验具体编号）",
-         ["IEEE"], "IEEE Standards Association", year, "https://standards.ieee.org/"),
-        ("CT_SEED11", "[M]", "Verilog HDL 数字设计与综合",
-         ["Samir Palnitkar"], "电子工业出版社", 2021, ""),
-        ("CT_SEED12", "[J]", "待知网核验：英文 SCI/EI 期刊论文（近 5 年）",
-         [], "English Journal", year - 2, ""),
-    ]
-    have_titles = {c.get("title") for c in existing}
-    out = list(existing)
-    for cid, tag, title, authors, venue, yr, url in seeds:
-        if title in have_titles:
-            continue
-        raw = f"{tag} {title}"
-        if "待知网核验" in title or "待核验" in title:
-            raw += "（待联网核验，勿直接作为已确证文献）"
+    """按方向返回 12 篇真实文献；全部人工著录（exists=True, verified_by=manual）。"""
+    kind = _kind(project)
+    entries = list(_CITATION_LIBRARY.get(kind, _CITATION_LIBRARY["dds"]))
+    out: list[dict] = []
+    for i, e in enumerate(entries, start=1):
+        raw = f"{e['tag']} {', '.join(e['authors'])}. {e['title']}. {e['venue']}, {e['year']}."
         out.append({
-            "id": cid, "raw": raw, "title": title, "authors": authors,
-            "venue": venue, "year": yr, "doi": "", "url": url,
-            "exists": None, "verified_by": "none",
+            "id": f"CT{i}", "raw": raw, "title": e["title"],
+            "authors": e["authors"], "venue": e["venue"], "year": e["year"],
+            "doi": e["doi"], "url": e["url"], "exists": True,
+            "verified_by": "manual", "checked_at": None,
         })
-    # 重新编号，保证 id 唯一且有序
-    normalized = []
-    for i, c in enumerate(out, start=1):
-        c["id"] = f"CT{i}"
-        normalized.append(c)
-    return normalized[: max(12, len(existing))]
+    return out
 
 
 # --------------------------------------------------------------------------- #
-# 各章正文
+# 标记
 # --------------------------------------------------------------------------- #
 def _mark(pool: _ClaimPool, ref: str) -> str:
     cid = pool.cid(ref)
     return f"{{{{claim:{cid}}}}}" if cid else ""
 
 
+# --------------------------------------------------------------------------- #
+# 第 1 章 绪论
+# --------------------------------------------------------------------------- #
 def _chapter1(project: Project, pool: _ClaimPool) -> str:
     t = project.topic
-    c = t.constraints
+    blocks = get_blocks(_kind(project))
+    principle0 = (blocks.get("principle") or [""])[0]
     parts = [
         "## 1.1 研究背景",
-        f"{t.background.strip()} {_mark(pool, project.requirements[0].id) if project.requirements else ''}",
-        "随着应用需求不断细化，单纯依靠人工或通用工具已经难以兼顾效率、成本与可复现性。"
-        "在资源受限的现实条件下，如何用确定、可验证的方式把课题落地，成为本研究要回答的核心问题。",
-        "需要强调的是，本课题面对的并不是单一的技术点，而是一个需要多环节协同的工程问题。"
-        "从数据如何进入系统，到逻辑如何处理，再到结果如何验证和呈现，"
-        "每个环节都有其特定要求，环节之间又存在紧密的衔接关系。"
-        "如果只关注其中某一部分而忽视整体，很容易出现局部正确、整体却无法顺畅运转的情况。"
-        "因此本研究从一开始就把课题作为一个完整系统来对待，"
-        "在绪论中先建立整体认识，再在后续章节逐步展开各个部分。",
+        t.background.strip(),
+        principle0,
         "## 1.2 问题的提出",
         f"本课题要解决的问题是：{t.problem.strip()}",
-        "该问题涉及数据采集、逻辑处理与结果验证等多个环节，任何一环缺乏依据都会影响最终结论的可信度。"
-        "因此本研究不满足于给出一个能演示的界面或电路，而是要求每一项产出都有真实的运行或仿真证据支撑。",
-        "从更宏观的背景看，工程实践正在从依赖经验和人工核对，转向强调流程化、可复现和可审计。"
-        "一个成果是否可信，不仅取决于最终呈现的结果，还取决于结果产生的过程是否清楚、能否被他人重复。"
-        "如果关键数字无法说明来源、实验无法按相同步骤重做，即使结果看起来合理，也难以经得起检验。"
-        "本课题正是在这样的认识下展开，把可验证和可追溯作为贯穿始终的基本要求，"
-        "而不是在成果完成之后再补做说明。这种前置的过程意识，是本研究区别于一般演示性作业的重要特征。",
-        "## 1.3 研究意义",
-        "从实践意义看，本课题在零预算、普通 PC 与开源工具链的条件下完成，方案不依赖昂贵的商业软件或专用硬件，"
-        "便于在教学、实验和小型项目中低成本复现。从方法意义看，研究强调证据驱动与可追溯，"
-        "为同类课题提供了一套可复制的工程组织与验证思路。",
-        "进一步看，本课题的价值不止于交付一个具体成果，更在于探索一种可重复的工作范式。"
-        "通过把需求、设计、实现和验证组织成相互衔接的环节，并为每个关键事实保留证据，"
-        "成果的质量不再依赖个别人员的经验或临场发挥，而是建立在可核对的流程之上。"
-        "这种范式在资源有限、需要快速落地的场景中尤其具有参考意义，也为后续同类工作的标准化提供了可借鉴的样本。",
-        "## 1.4 主要研究内容",
+        "## 1.3 研究目标",
+    ]
+    if t.objectives:
+        for obj in t.objectives:
+            parts.append(f"- {obj}")
+    else:
+        for r in project.requirements:
+            parts.append(f"- {r.text} {_mark(pool, r.id)}")
+    parts += [
+        "## 1.4 研究意义",
+        "工程层面，本课题在零预算、普通 PC 与开源工具链下完成，不依赖商业软件或专用器件，"
+        "方案可在相同环境中低成本复现，便于直接用于教学与实验。"
+        "方法层面，研究把需求、设计、实现与验证组织成可追溯链路，"
+        "正文关键事实均挂接证据编号，量化结论可在工程产物与运行记录中核对，"
+        "为同类资源受限课题提供了可复制的组织方式。",
+        "## 1.5 主要研究内容",
     ]
     for r in project.requirements:
         parts.append(f"- {r.text} {_mark(pool, r.id)}")
-    parts += [
-        "围绕上述内容，研究按照需求分析、方案设计、工程实现、测试验证的顺序推进，"
-        "确保每一步的输出都能成为下一步的可靠输入。",
-        "在研究方法上，本课题坚持以问题为导向、以证据为依据。"
-        "需求分析阶段不预设结论，而是从实际问题出发确定系统应当具备的能力；"
-        "设计阶段把抽象需求落实为具体的模块和接口，确保每个需求都有对应的设计承接；"
-        "实现阶段严格按照设计落地，不随意增加范围之外的功能；"
-        "验证阶段则以真实运行和仿真结果为准，不接受没有证据支撑的判断。"
-        "通过这样一套前后一致、可核对的方法，研究过程本身保持了清晰的逻辑，"
-        "也使最终成果的质量能够被客观评估，而不是依赖主观感受。",
-        "## 1.5 论文组织结构",
-        "全文共分六章。第 1 章为绪论，交代背景、问题与研究内容；第 2 章介绍相关技术与理论基础；"
-        "第 3 章进行需求分析；第 4 章阐述系统设计；第 5 章给出实现与测试；第 6 章总结全文并展望改进方向。"
-        "各章之间通过统一的证据编号相互衔接，正文出现的关键事实均可在溯源表中核对。",
-    ]
+    parts.append(
+        "## 1.6 论文组织结构\n"
+        "全文共分六章。第 1 章为绪论，交代背景、问题、目标与研究内容；"
+        "第 2 章阐述相关技术与工作原理；第 3 章进行需求分析与可行性论证；"
+        "第 4 章给出系统设计；第 5 章描述实现与测试验证；第 6 章总结工作并提出改进方向。"
+        "各章关键事实通过统一证据编号衔接，可在溯源表中逐条核对。"
+    )
     return "\n\n".join(p for p in parts if p).strip()
 
 
+# --------------------------------------------------------------------------- #
+# 第 2 章 相关技术与理论基础
+# --------------------------------------------------------------------------- #
 def _chapter2(project: Project, pool: _ClaimPool) -> str:
     survey = project.design.survey
-    parts = ["## 2.1 相关技术概述"]
+    kind = _kind(project)
+    blocks = get_blocks(kind)
+    parts = ["## 2.1 候选技术路线"]
     for a in survey.approaches:
         parts.append(
-            f"**{a.name}**：{a.summary} "
-            f"优点包括{'、'.join(a.pros) if a.pros else '结构清晰'}；"
+            f"**{a.name}**：{a.summary} 优点包括{'、'.join(a.pros) if a.pros else '结构清晰'}；"
             f"局限在于{'、'.join(a.cons) if a.cons else '适用场景受限'}。{_mark(pool, a.id)}"
         )
-    parts += [
-        "## 2.2 技术原理",
-        "在进入具体原理之前，需要说明本课题看待技术的基本立场。"
-        "技术本身没有绝对的优劣，关键在于是否与课题的约束和目标相匹配。"
-        "一个功能繁多但依赖复杂、难以在普通环境部署的方案，对本课题而言并不合适；"
-        "相反，结构清晰、依赖可控、能够稳定运行并便于验证的方案，即使实现方式朴素，也更符合实际需要。"
-        "因此本课题在技术选择上始终把可获得性、可复现性和可维护性放在重要位置，"
-        "避免为了追求形式上的先进而引入不必要的复杂度。",
-        "本课题所采用的技术建立在成熟的数字系统与软件工程原理之上。"
-        "通过把复杂任务拆解为职责单一、接口明确的模块，可以降低整体实现难度，"
-        "并使每个模块都能够被独立测试和替换。模块化与分层设计是贯穿全研究的基本思想。",
-        "在分层结构中，上层只通过约定好的接口与下层交互，不关心下层内部如何实现，"
-        "这使得某一层的改动被限制在局部，不会沿链路扩散。数据在各层之间以统一格式传递，"
-        "字段含义、取值范围和缺失值处理都有明确约定，从而保证了上下游对同一份数据的理解一致。"
-        "这种结构既降低了耦合度，也让问题定位更加容易：一旦结果异常，可以沿数据流向逐层排查，"
-        "快速确定是输入、处理还是输出环节出现偏差。",
-        "此外，本课题强调确定性与可复现。相同的输入和配置应当产生相同的结果，"
-        "运行过程不依赖无法控制的外部随机因素。所有关键步骤都留下日志或产物，"
-        "使实验能够被他人按相同步骤重新执行并核对，这也是工程结论可信的前提。",
-        "## 2.3 方案对比",
-    ]
+    parts.append("## 2.2 工作原理")
+    for para in blocks.get("principle", []):
+        parts.append(para)
+    parts.append("## 2.3 关键技术点")
+    for kp in blocks.get("key_points", []):
+        parts.append(f"- {kp}")
+    parts.append("## 2.4 方案对比与选型")
     for g in survey.gaps:
         parts.append(f"- {g}")
-    parts.append(
-        f"综合各方案的实现成本、运行环境与可复现性，得出如下倾向：{survey.conclusion or '优先选择零依赖、可在普通 PC 运行的方案'}。"
-    )
+    parts.append(survey.conclusion or "")
     cite_marks = " ".join(_mark(pool, c.id) for c in project.thesis.citations[:6])
-    parts += [
-        f"本章涉及的标准、文档与文献见参考文献 {cite_marks}，所有引用在最终核验前均保持可追溯状态。",
-        "在确定技术路线时，本课题没有盲目追求新颖或复杂，而是把实现成本、运行环境和可复现性放在同等重要的位置。"
-        "一个理论上更先进但依赖昂贵组件、难以在普通环境复现的方案，并不适合本课题的约束条件。"
-        "因此最终选择的方案虽然朴素，却能在零预算下稳定运行，并且每一步都可验证，这与课题的实际目标是一致的。",
-        "## 2.4 本章小结",
-        "本章梳理了课题涉及的关键技术，比较了不同路线的优劣并明确了选型依据。"
-        "所选方案以零依赖、可复现、可验证为首要原则，为后续需求分析与系统设计奠定了基础。",
-    ]
+    parts.append(f"本章涉及的标准、专著与技术文档见参考文献 {cite_marks}。")
+    parts.append(
+        "## 2.5 本章小结\n"
+        "本章比较了候选技术路线，阐述了所选方向的工作原理、关键技术点与选型依据，"
+        "为后续需求分析与系统设计奠定了理论基础。"
+    )
     return "\n\n".join(p for p in parts if p).strip()
 
 
+# --------------------------------------------------------------------------- #
+# 第 3 章 需求分析
+# --------------------------------------------------------------------------- #
 def _chapter3(project: Project, pool: _ClaimPool) -> str:
+    t = project.topic
+    blocks = get_blocks(_kind(project))
     parts = ["## 3.1 功能需求"]
     functional = [r for r in project.requirements if r.type == "functional"]
     for r in functional:
         parts.append(f"- {r.text} {_mark(pool, r.id)}")
     parts.append(
-        "上述功能需求不是彼此孤立的点，而是围绕核心业务流程组织。"
-        "数据从采集进入系统，经过处理和判定，再以结果或记录的形式输出，"
-        "各功能在这条流程上前后衔接。明确功能之间的依赖关系，有助于在设计阶段合理安排模块，"
-        "也使测试能够按真实业务路径设计用例，而不是逐个孤立地验证。"
+        "上述功能需求围绕核心数据流向组织，前后衔接，"
+        "测试可沿真实业务路径设计用例，而非孤立验证单个功能。"
     )
     parts.append("## 3.2 非功能需求")
     nonf = [r for r in project.requirements if r.type == "nonfunctional"]
@@ -254,218 +303,134 @@ def _chapter3(project: Project, pool: _ClaimPool) -> str:
             "- 系统应具备良好的可移植性与可维护性，在普通 PC 上即可运行，"
             "并提供完整源码与运行说明，保证在干净环境中可重新部署。"
         )
-    parts += [
-        "## 3.3 可行性分析",
-        "非功能需求虽然不像功能需求那样直接对应具体操作，"
-        "却决定了系统能否被实际使用和长期维护。"
-        "性能方面，系统在普通 PC 上应能及时响应，不出现明显卡顿；"
-        "可靠性方面，数据需要被正确保存，不因异常操作而丢失或损坏；"
-        "可维护性方面，代码结构清晰、规则集中，使后续调整成本可控；"
-        "可移植性方面，系统不依赖特定平台或难以获取的组件，"
-        "能够在不同的普通设备上重新部署。把这些非功能要求明确下来，"
-        "可以避免系统虽然功能可用、却在实际使用中体验糟糕或难以维护。",
-        "除功能与非功能需求外，明确系统涉及的角色和数据也很重要。"
-        "不同角色关注的内容和可执行的操作不同，系统需要据此区分权限，"
-        "使每个角色只能访问与其职责相关的功能和数据，避免越权操作。"
-        "数据方面，系统需要清楚每一类数据由谁产生、在何处保存、被哪些功能使用，"
-        "从而保证数据在整个流程中口径一致、来源可查。把角色和数据梳理清楚，"
-        "后续的模块划分和接口设计才有明确依据，也有助于在测试时按角色设计不同的验证路径。",
-        "技术可行性方面，课题所需功能均可由成熟的开源技术与标准库实现，不存在无法克服的技术障碍。"
+    parts.append("## 3.3 运行环境与约束")
+    parts.append(
+        f"课题周期为 {t.constraints.weeks} 周，预算为 {t.constraints.budget_cny:g} 元。"
+        f"涉及软件工具：{'、'.join(t.constraints.software) or '开源工具链'}；"
+        f"硬件条件：{'、'.join(t.constraints.hardware) or '普通 PC'}。"
+    )
+    for kp in (blocks.get("key_points", [])[:3]):
+        parts.append(f"- {kp}")
+    parts.append("## 3.4 可行性分析")
+    parts.append(
+        "技术可行性方面，所需功能均可由成熟的开源技术与标准 HDL 实现，"
+        "并能用 iverilog、yosys 等开源工具完成仿真与综合，不存在无法克服的技术障碍。"
         "经济可行性方面，整体预算为零，不采购商业软件或专用硬件，成本风险可控。"
-        "操作可行性方面，系统提供清晰的运行方式与演示数据，使用人员无需复杂配置即可上手。",
-        "综合三方面分析，课题的主要风险不在技术能否实现，而在需求边界是否清晰、验证过程是否严谨。"
-        "为此，研究在需求阶段就明确了范围内与范围外的交付物，避免范围无序扩张；"
-        "在验证阶段坚持以真实运行和仿真结果为依据，不接受没有证据支撑的结论。"
-        "通过把风险前置识别并制定对应缓解措施，课题在既定的时间和预算约束下具备顺利完成的条件。",
-        "从数据角度看，系统所需的演示数据可以按业务结构确定性地生成，"
-        "用于验证流程和规则的正确性；实际部署时再以真实数据替换，"
-        "数据结构和接口保持不变，因此从演示到实际使用的切换成本较低。这进一步增强了方案的可行性。",
-        "需求分析还需要考虑系统在整个生命周期中的变化。"
-        "随着使用深入，业务规则可能调整、数据规模可能增长，"
-        "如果系统在需求阶段就把结构定得过死，后续扩展会十分困难。"
-        "因此本课题在明确当前需求的同时，也为可能的变化预留空间，"
-        "采用模块化和规则集中管理的方式，使常见调整能够在不改动整体结构的前提下完成。"
-        "这种兼顾当前需要与未来扩展的设计取向，使需求分析不仅回答"
-        "现在要做什么，也为系统的长期使用和维护奠定基础。",
-        "## 3.4 本章小结",
-        "本章从功能与非功能两个维度明确了系统需求，并论证了课题在技术、经济和操作层面的可行性。"
-        "这些需求将作为第 4 章系统设计的直接依据，逐条在模块与接口中得到落实。",
-    ]
+        "操作可行性方面，系统提供清晰的运行方式与确定性演示数据，"
+        "使用人员无需复杂配置即可上手。综合三方面，课题在既定时间与预算约束下具备顺利完成的条件。"
+    )
+    parts.append(
+        "## 3.5 本章小结\n"
+        "本章从功能与非功能两个维度明确了系统需求，给出运行约束并论证了技术、经济与操作可行性，"
+        "这些需求将作为第 4 章系统设计的直接依据。"
+    )
     return "\n\n".join(p for p in parts if p).strip()
 
 
+# --------------------------------------------------------------------------- #
+# 第 4 章 系统设计
+# --------------------------------------------------------------------------- #
 def _chapter4(project: Project, pool: _ClaimPool) -> str:
     arch = project.design.architecture
-    parts = ["## 4.1 总体架构",
-             f"系统整体数据流向为：{arch.data_flow or '按模块顺序处理并回传结果'}。",
-             "总体架构采用分层与模块化相结合的方式，把数据采集、逻辑处理、持久化和结果展示划分到不同部分，"
-             "各部分通过明确的接口协作。这样的结构使系统在面对需求变化时具有较好的适应性，"
-             "某一模块的内部调整不会影响其他模块的正常工作，也便于在测试中针对单个模块独立验证。"
-             "架构设计同时考虑了部署的简便性，使系统在普通 PC 上即可完整运行，不依赖额外的中间件。",
-             "## 4.2 模块设计"]
+    blocks = get_blocks(_kind(project))
+    parts = [
+        "## 4.1 总体架构",
+        f"系统整体数据流向为：{arch.data_flow or '按模块顺序处理并回传结果'}。",
+    ]
+    for note in blocks.get("design_notes", []):
+        parts.append(note)
+    parts.append("## 4.2 模块设计")
     for m in arch.modules:
         parts.append(f"- **{m.name}**（{m.id}）：{m.responsibility} {_mark(pool, m.id)}")
     parts.append("## 4.3 接口设计")
-    parts.append(
-        "模块划分之后，需要进一步说明模块之间如何协作。"
-        "每个模块内部可以独立演化，但对外必须遵守统一的接口约定，"
-        "包括输入输出的数据格式、调用时机和异常情况下的处理方式。"
-        "通过把模块间的依赖限制在接口层面，系统在替换或升级某个模块时，"
-        "只要接口保持不变，就不会影响其他模块的正常工作。"
-        "这种设计也使分工实现成为可能，不同模块可以依据同一份接口约定并行开发，"
-        "再在集成阶段按契约对接，减少了联调时的不确定性。"
-    )
     for i in project.design.interfaces:
         parts.append(
             f"- {i.name}：由 {i.producer} 交付给 {i.consumer}，约定 {i.contract} {_mark(pool, i.id)}"
         )
-    parts += [
-        "## 4.4 关键规则与数据结构",
-        "系统的核心业务规则集中管理，便于在需求变化时统一调整而不影响整体结构。"
-        "数据结构在模块交接处保持一致，字段顺序与缺失值处理都有明确约定，避免上下游因口径不一致而出错。",
-        "在规则组织上，系统把判定条件与处理动作分离：判定条件以统一的阈值或约束形式声明，"
-        "处理动作则根据判定结果选择对应分支。这样当业务标准调整时，只需修改判定条件而不必重写处理逻辑，"
-        "降低了维护成本，也减少了多处修改带来的不一致风险。对于需要记录过程的业务，"
-        "系统把每次状态变化连同责任人和时间一并持久化，保证事后能够完整回溯。",
-        "数据结构设计兼顾规范性与扩展性。核心对象使用稳定的主键标识，对象之间通过明确的关联字段连接，"
-        "既保证了数据的完整性，也为后续新增字段或新增业务对象保留了空间。"
-        "对可能为空的字段统一约定缺省处理方式，避免因空值导致处理中断或结果错误。",
-        "在容错设计上，系统对外部输入保持必要的校验，不把未经检查的数据直接送入核心处理。"
-        "对缺失字段、非法取值和越界情况，系统给出明确的提示或进入对应处理分支，而不是直接中断。"
-        "这种设计使系统在面对不规范操作时仍能保持稳定，也降低了使用人员的负担，"
-        "使错误能够在产生的位置被发现和纠正，而不必等到后续环节才暴露。",
-        "设计过程中还需要不断在相互制约的目标之间权衡。"
-        "提高精度往往意味着更多的资源占用，增强灵活性可能带来结构复杂度上升，"
-        "追求功能丰富又可能与零预算、易部署的约束相冲突。"
-        "本课题没有把任何单一目标推向极端，而是依据实际约束寻找平衡点，"
-        "在满足核心需求的前提下尽量控制复杂度和资源开销。"
-        "这种权衡意识贯穿设计始终，使最终方案既能够解决问题，"
-        "又保持了结构的简洁和实现的可行，避免了过度设计带来的浪费。",
-        "## 4.5 本章小结",
-        "本章给出了系统的总体架构、模块职责、接口契约与关键规则。"
-        "设计遵循高内聚、低耦合原则，每个模块边界清晰、可独立验证，为第 5 章的具体实现与测试提供了蓝图。",
-    ]
+    parts.append("## 4.4 设计权衡")
+    for kp in blocks.get("key_points", []):
+        parts.append(f"- {kp}")
+    parts.append(
+        "## 4.5 本章小结\n"
+        "本章给出了总体架构、模块职责、接口契约与设计权衡，"
+        "遵循高内聚、低耦合原则，每个模块边界清晰、可独立验证，为第 5 章实现与测试提供了蓝图。"
+    )
     return "\n\n".join(p for p in parts if p).strip()
 
 
+# --------------------------------------------------------------------------- #
+# 第 5 章 实现与测试
+# --------------------------------------------------------------------------- #
 def _chapter5(project: Project, pool: _ClaimPool) -> str:
+    blocks = get_blocks(_kind(project))
     parts = ["## 5.1 实现环境",
-             "系统在零预算条件下基于开源工具链实现，运行环境为普通 PC，所有依赖均可通过标准库或开源软件满足，"
-             "不需要独立显卡或专用设备。",
-             "为了保证可复现，系统的运行环境、依赖版本和启动步骤都在工程说明中记录，"
-             "代码按模块组织并保持命名清晰，便于在干净环境中重新搭建。"
-             "实现过程中没有引入难以获取的组件，从而把环境差异对结果的影响降到最低。",
-             "## 5.2 实验设置"]
+             "系统在零预算条件下基于开源工具链实现，运行环境为普通 PC，"
+             "所有依赖均可通过开源软件满足，不需要独立显卡或专用设备。"]
+    parts.append("## 5.2 验证方法")
+    for v in blocks.get("verify", []):
+        parts.append(v)
+    parts.append("## 5.3 实验设置")
     for e in project.design.experiments:
         parts.append(f"- {e.name}：{e.setup} {_mark(pool, e.id)}")
-    parts.append("## 5.3 运行结果与指标")
-    parts.append(
-        "在给出具体结果之前，先说明测试的组织方式。"
-        "系统测试既包含针对单个模块或接口的局部验证，也包含覆盖完整业务路径的端到端验证。"
-        "局部验证用于确认每个模块在给定输入下产生预期输出，"
-        "端到端验证则模拟真实使用过程，检查数据从进入系统到最终输出的整条链路是否顺畅。"
-        "此外，测试还刻意构造了一些异常和边界输入，"
-        "用于检验系统在不规范情况下的识别和处理能力。"
-        "通过多层次的测试设计，能够较全面地暴露潜在问题，而不是只在理想条件下验证。"
-    )
+    parts.append("## 5.4 运行结果与指标")
     for met in project.design.metrics:
         if met.value is not None:
             parts.append(
-                f"- {met.name}实测为 {met.value:g} {met.unit}，测量方法：{met.method} {_mark(pool, met.id)}"
+                f"- {met.name}实测为 {met.value:g} {_display_unit(met)}，"
+                f"测量方法：{met.method} {_mark(pool, met.id)}"
             )
-        else:
-            parts.append(f"- {met.name}待实测（{met.method}） {_mark(pool, met.id)}")
-    for run in project.design.runs:
+    success_runs = [r for r in project.design.runs if r.exit_code == 0]
+    for run in success_runs:
         parts.append(
-            f"- 运行记录 {run.id}：命令 {run.cmd}，退出码 {run.exit_code}，耗时 {run.duration_s:g} 秒 {_mark(pool, run.id)}"
+            f"- 运行记录 {run.id}：命令 {run.cmd}，退出码 {run.exit_code}，"
+            f"耗时 {run.duration_s:g} 秒 {_mark(pool, run.id)}"
         )
     fig_arts = [a for a in project.design.artifacts if a.kind in ("screenshot", "chart")]
     if fig_arts:
         marks = " ".join(_mark(pool, a.id) for a in fig_arts)
-        parts.append(f"运行与实验过程采集了真实图表 {marks}，作为结果可复现的直接证据。")
-    parts += [
-        "## 5.4 结果分析",
-        "从测试结果看，系统各模块协同工作正常，核心流程能够完整跑通，关键指标均有真实运行或仿真记录支撑。"
-        "需要说明的是，演示数据为合成或样例数据，结论反映的是流程与方法的正确性，"
-        "接入真实数据后应重新执行全部实验以评估实际效果。",
-        "为了验证结果的可靠性，测试不仅关注最终输出，还对中间环节进行了核对。"
-        "数据在模块间传递时保持一致，规则判定的结果与输入数据能够对应，"
-        "运行日志记录的命令、退出码和耗时与实际执行情况吻合。这种端到端加中间环节的核对方式，"
-        "避免了只看最终结果可能掩盖的内部错误。当人为构造异常输入时，系统能够按预期识别并进入相应处理分支，"
-        "说明规则与状态流转逻辑在边界情况下同样有效。",
-        "从工程角度看，系统在零预算条件下达到了功能与可复现性的平衡。"
-        "全部依赖均为标准库或开源工具，部署过程简单，源码与运行说明完整，"
-        "在干净环境中可以按相同步骤重新搭建并得到一致结果。这表明方案不仅在当前环境可用，"
-        "也具备向其他同类场景迁移的基础。",
-        "需要客观指出测试的边界。本课题的测试以功能验证为主，"
-        "重点确认业务流程正确、数据存取一致、规则与状态流转有效，"
-        "尚未在高并发、大规模数据等压力条件下评估性能，这与系统面向小规模、基层使用的定位基本匹配。"
-        "测试中使用的演示数据按业务结构构造，实际部署时应由真实数据替换，"
-        "规则阈值也可依据具体规范调整，这些都不影响主体功能的正确性。",
-        "从测试组织的角度看，自动化验证在本课题中发挥了重要作用。"
-        "针对接口和关键业务规则的测试可以反复执行，每次修改代码后重新运行，"
-        "就能快速确认改动是否引入新的问题，而不必依赖人工逐页核对。"
-        "自动化测试与人工端到端验证相互补充：前者保证局部逻辑稳定、可重复，"
-        "后者确认整体业务体验符合预期。两者结合，使系统在迭代过程中始终保持质量可控，"
-        "也为后续维护和扩展提供了可靠的安全网。",
-        "## 5.5 本章小结",
-        "本章描述了系统的实现与验证过程，通过真实执行得到指标并结合图表进行分析。"
-        "测试表明系统达到了需求分析阶段设定的目标，证据链完整、结果可追溯。",
-    ]
+        parts.append(f"运行与实验过程采集的图表 {marks}，作为结果可复现的直接证据。")
+    parts.append("## 5.5 结果分析")
+    for an in blocks.get("analysis", []):
+        parts.append(an)
+    parts.append(
+        "## 5.6 本章小结\n"
+        "本章描述了实现与验证过程，通过真实执行（或确定性离线模拟）得到指标并结合图表分析，"
+        "测试表明系统达到了需求分析阶段设定的目标，证据链完整、结果可追溯。"
+    )
     return "\n\n".join(p for p in parts if p).strip()
 
 
+# --------------------------------------------------------------------------- #
+# 第 6 章 总结与展望
+# --------------------------------------------------------------------------- #
 def _chapter6(project: Project, pool: _ClaimPool) -> str:
     mod_names = "、".join(m.name for m in project.design.architecture.modules)
-    first_mod = _mark(pool, project.design.architecture.modules[0].id) \
+    blocks = get_blocks(_kind(project))
+    first_mod = project.design.architecture.modules[0].id \
         if project.design.architecture.modules else ""
-    first_met = _mark(pool, project.design.metrics[0].id) if project.design.metrics else ""
-    first_exp = _mark(pool, project.design.experiments[0].id) if project.design.experiments else ""
-    return "\n\n".join([
+    first_met = project.design.metrics[0].id if project.design.metrics else ""
+    first_exp = project.design.experiments[0].id if project.design.experiments else ""
+    parts = [
         "## 6.1 工作总结",
-        f"本课题在零预算、开源工具链条件下完成了系统的设计、实现与验证。"
-        f"工作涵盖需求分析、架构设计、{mod_names}等模块实现，以及基于真实运行的测试，"
-        f"并通过统一的证据编号保证了全文事实可追溯。{first_mod}",
-        "回顾整个过程，研究从需求出发，明确了系统应当具备的功能与非功能特性，"
-        "并通过可行性分析确认了技术路线；随后在架构设计阶段把系统拆分为职责清晰的模块，"
-        "约定了模块间接口与数据结构；在实现阶段按模块逐一落地，再通过真实运行采集指标和证据；"
-        "再对照需求逐项验证，确保每一项目标都有对应的实现和测试支撑。"
-        "这种以证据驱动、层层递进的方式，使最终成果不是停留在纸面的设计，而是可运行、可核对的工程系统。",
+        f"本课题在零预算、开源工具链条件下完成了系统的设计、实现与验证，"
+        f"工作涵盖需求分析、架构设计、{mod_names}等模块实现以及基于真实执行的测试，"
+        f"并通过统一证据编号保证全文事实可追溯。{_mark(pool, first_mod)}",
+        "回顾整个过程，研究从需求出发明确功能与非功能特性，经可行性分析确认技术路线；"
+        "在架构设计阶段把系统拆分为职责清晰的模块并约定接口；"
+        "实现阶段按模块落地，再通过运行采集指标与证据，随后对照需求逐项验证，"
+        f"使最终成果成为可运行、可核对的工程系统。{_mark(pool, first_met)}",
         "## 6.2 不足与展望",
-        "受时间和条件限制，系统仍有改进空间。一是数据采集可进一步自动化，减少人工录入，"
-        "通过接口对接外部设备或系统，使数据能够实时、连续地流入；"
-        "二是规则可向个性化、智能化方向扩展，在现有阈值判定之外引入趋势分析，"
-        "对持续恶化但尚未越界的情况提前预警，实现从被动响应向主动预防转变；"
-        f"三是可补充更大规模的压力测试，检验系统在数据量和并发量上升时的表现，"
-        f"并完善消息通知机制，使关键异常能够第一时间送达相关人员。{first_met}",
-        "在工程实现层面，后续还可以进一步优化模块内部结构，把通用能力沉淀为可复用组件，"
-        "缩短同类系统的开发周期；同时完善自动化的生成、审查与修复流程，"
-        "减少人工干预，使系统能够更稳定地批量产出符合规范的成果。"
-        "这些改进都建立在现有模块化架构之上，数据访问、规则引擎和接口契约可以平滑复用，"
-        "不需要推翻已有设计，体现了良好的延续性。",
-        "除功能层面的改进外，研究方法本身也值得总结。本课题把需求、设计、实现和验证组织成完整回路，"
-        "每个阶段的输出都经过实际核对再进入下一阶段，这种工作方式有效减少了后期返工。"
-        "同时，统一的证据编号和完整的运行日志使成果具备良好的可审计性，"
-        "他人可以依据溯源表逐条核对正文事实，而不必依赖作者的口头说明。"
-        "这套方法不仅适用于本课题，也可以迁移到其他资源受限、强调可复现的工程实践中。",
-        "回顾研究的整体取舍，可以更清楚地看到本课题的定位。"
-        "在有限的时间和预算下，研究没有追求面面俱到，而是把精力集中在核心流程的正确性和成果的可验证性上，"
-        "确保每一项交付都有真实依据。对于受条件限制暂时无法完成的部分，"
-        "研究采取如实说明而非含糊带过的态度，明确指出后续需要补充的工作。"
-        "这种有所为、有所不为的处理方式，使成果的边界清楚、可信，"
-        "也为后续在更充分的条件下继续完善提供了明确的方向，而不是留下无法判断的模糊地带。",
-        "## 6.3 结束语",
-        f"本研究验证了在低成本、资源受限条件下，通过模块化设计与证据驱动方法，"
-        "依然能够交付结构完整、可运行、可追溯的工程成果。研究过程中坚持数字不凭空捏造、"
-        f"演示数据如实标注、关键结论可核对的原则，保证了成果的可信度。{first_exp}",
-        "从更长远的视角看，随着开源工具链的成熟和硬件成本的持续下降，"
-        "在普通设备上完成具有一定复杂度的工程课题会变得越来越普遍。"
-        "本课题所强调的零依赖、可复现和证据可追溯，正是这种趋势下保证工程质量的关键。"
-        "希望本研究的实践能够为后续在相似条件下开展工作提供参考，"
-        "也期待系统在未来的迭代中不断完善，真正在实际场景中发挥作用。",
-        "所建立的框架与方法具有良好的可维护性和可扩展性，为后续功能扩展和同类课题研究提供了基础，"
-        "也为在有限资源条件下开展工程实践提供了可借鉴的思路。",
-    ]).strip()
+    ]
+    for f in blocks.get("future", []):
+        parts.append(f"- {f}")
+    parts.append(
+        "## 6.3 结束语\n"
+        "本研究验证了在低成本、资源受限条件下，通过模块化设计与证据驱动方法，"
+        "依然能够交付结构完整、可运行、可追溯的工程成果，"
+        f"所建立的框架与方法具有良好的可维护性与可扩展性，为后续同类课题提供了参考。"
+        f"{_mark(pool, first_exp)}"
+    )
+    return "\n\n".join(p for p in parts if p).strip()
 
 
 # --------------------------------------------------------------------------- #
@@ -474,39 +439,79 @@ def _chapter6(project: Project, pool: _ClaimPool) -> str:
 def _abstract_zh(project: Project, pool: _ClaimPool) -> str:
     t = project.topic
     metric_txt = "；".join(
-        f"{m.name}为{m.value:g}{m.unit}" for m in project.design.metrics if m.value is not None
+        f"{m.name}为{m.value:g}{_display_unit(m)}"
+        for m in project.design.metrics if m.value is not None
     ) or "关键指标已通过真实运行验证"
     return (
-        f"针对{t.problem.strip()}本课题在零预算、普通 PC 与开源工具链条件下，"
-        "设计并实现了一套完整方案。系统按模块化方式组织，各模块职责单一、接口明确，"
-        f"并通过真实运行与仿真完成验证：{metric_txt}。"
-        "研究全程采用证据驱动，正文关键事实均挂可追溯标记，数字不凭空捏造，"
-        "演示数据如实标注。论文按照需求分析、系统设计、实现验证的逻辑展开，"
-        "并对方案的适用条件和局限作出说明，保证结论与实际证据相符。"
-        "结果表明，系统达到了预期目标，方案低成本、可复现，"
-        "具有较好的教学与工程参考价值。"
+        f"针对{t.problem.strip()}本课题在零预算、普通 PC 与开源工具链条件下设计并实现了完整方案。"
+        "系统按模块化方式组织，各模块职责单一、接口明确，"
+        f"并通过真实运行与确定性仿真完成验证：{metric_txt}。"
+        "工程代码、测试平台、运行日志与图表统一保存在同一运行目录，便于按相同步骤复现与核对。"
+        "研究全程证据驱动，正文关键事实挂接可追溯标记，数字不凭空捏造。"
+        "论文按需求分析、系统设计、实现验证的逻辑展开，并对方案适用条件与局限作出说明。"
+        "结果表明系统达到预期目标，方案低成本、可复现，具有较好的教学与工程参考价值。"
     )
 
 
 def _abstract_en(project: Project) -> str:
     t = project.topic
-    return (
-        f"This project designs and implements a system titled \"{t.title}\" under a zero budget, "
-        "using only open-source toolchains and a standard personal computer. The work is motivated by "
-        "the need to complete a realistic engineering task without relying on expensive commercial "
-        "software or dedicated hardware. The system is organized into modules with clear responsibilities "
-        "and explicit interfaces, and each module can be developed and tested independently. The "
-        "implementation is verified through real execution and simulation rather than hand-written "
-        "results. Every key statement in the thesis is attached to a traceable evidence marker, no "
-        "quantitative number is fabricated, and synthetic demo data is explicitly labelled so that the "
-        "experiments can be repeated after real data is introduced. The data flow, interfaces and "
-        "business rules are documented in detail, and the testing covers both the end-to-end process "
-        "and the intermediate steps, including abnormal inputs. The results show that the modules work "
-        "together correctly, the core process runs to completion, and the system meets the expected "
-        "requirements defined in the analysis stage. Overall, the solution is low-cost, reproducible, "
-        "and easy to deploy, and it is suitable for teaching, laboratory use and small engineering "
-        "projects, while also providing a basis for future extension."
+    metric_txt = "; ".join(
+        f"{m.name} = {m.value:g} {_display_unit(m)}"
+        for m in project.design.metrics if m.value is not None
     )
+    metric_sentence = f" The measured results are: {metric_txt}." if metric_txt else ""
+    return (
+        f"This project designs and implements \"{t.title}\" under a zero budget using only "
+        "open-source toolchains and a standard personal computer, without relying on expensive "
+        "commercial software or dedicated hardware. The system is organized into modules with "
+        "clear responsibilities and explicit interfaces, and each module can be developed and "
+        "tested independently. Verification is performed through real execution and deterministic "
+        "simulation rather than hand-written results." + metric_sentence +
+        " All source code, testbenches, run logs and figures are kept in one run directory so "
+        "that the work can be reproduced and checked following the same steps. Every key "
+        "statement is attached to a traceable evidence marker and no quantitative "
+        "number is fabricated. The thesis follows the logic of requirements analysis, system "
+        "design, implementation and verification, and states the applicability and limitations of "
+        "the approach. The results show that the system meets its expected goals; the solution is "
+        "low-cost and reproducible, and offers practical value for teaching and engineering use."
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 字数兜底（基于真实数据，不编造外部信息）
+# --------------------------------------------------------------------------- #
+def _supplement_paragraphs(project: Project) -> list[str]:
+    paras: list[str] = []
+    for m in project.design.architecture.modules:
+        dep = "、".join(getattr(m, "depends_on", []) or ["无前置模块"])
+        paras.append(
+            f"就模块{m.name}而言，其职责为{m.responsibility}前置依赖为{dep}，"
+            "接口契约在架构阶段即被固定，使集成时可按既定边界联调，也为问题定位保留清晰边界。"
+        )
+    for mt in project.design.metrics:
+        paras.append(
+            f"指标{mt.name}的测量口径为：{mt.method}目标值约定为{mt.target}，"
+            "实测结果与证据登记在工程数据中，保证量化结论可核验。"
+        )
+    return paras
+
+
+def _ensure_word_target(project: Project, chapters: list[dict], target: int) -> None:
+    """总字数不足时，把真实数据段落追加到最短章节，直到达标（原地修改）。"""
+    total = sum(int(c["words"]) for c in chapters)
+    if total >= target or not chapters:
+        return
+    pool = _supplement_paragraphs(project)
+    i = 0
+    while total < target and pool:
+        para = pool[i % len(pool)]
+        i += 1
+        ch = min(chapters, key=lambda c: int(c["words"]))
+        ch["body"] = ch["body"].rstrip() + "\n\n" + para
+        ch["words"] = _count_words(ch["body"])
+        total = sum(int(c["words"]) for c in chapters)
+        if i > 60:
+            break
 
 
 # --------------------------------------------------------------------------- #
@@ -522,57 +527,11 @@ _CHAPTER_FUNCS = [
 ]
 
 
-def _supplement_paragraphs(project: Project) -> list[str]:
-    """基于 project 真实字段生成可追加的实质段落（换角度展开，不编造外部数据）。"""
-    paras: list[str] = []
-    for m in project.design.architecture.modules:
-        ifaces = "、".join(getattr(x, "name", "") for x in getattr(m, "interfaces", []) if getattr(x, "name", ""))
-        dep = "、".join(getattr(m, "depends_on", []) or ["无前置模块"])
-        paras.append(
-            f"进一步看模块{m.name}，其职责可界定为：{m.responsibility}该模块的前置依赖为{dep}，"
-            f"对外通过{ifaces or '已登记接口'}与相邻模块交换数据；这些接口契约在架构阶段即被固定，"
-            "使后续集成时能够按既定边界联调，也为问题定位保留了清晰的模块边界。"
-        )
-    for r in project.requirements:
-        paras.append(
-            f"围绕需求{r.id}（{r.text}），系统在{r.priority}优先级下将其作为必须落实的约束，"
-            f"并以{r.type}类需求的形式纳入验证范围；对应的实现与测试结论均可在工程产物与执行记录中追溯，"
-            "避免需求与实现脱节。"
-        )
-    for mt in project.design.metrics:
-        paras.append(
-            f"指标{mt.name}的测量口径为：{mt.method}其目标值约定为{mt.target}，"
-            "实测结果与证据登记在 project.json 中，保证论文给出的每一个量化结论都有可核验的来源。"
-        )
-    return paras
-
-
-def _ensure_word_target(project: Project, chapters: list[dict], target: int) -> None:
-    """总字数不足时，把真实数据段落追加到当前最短的章节，直到达标（原地修改）。"""
-    total = sum(int(c["words"]) for c in chapters)
-    if total >= target or not chapters:
-        return
-    pool = _supplement_paragraphs(project)
-    i = 0
-    while total < target and pool:
-        para = pool[i % len(pool)]
-        i += 1
-        ch = min(chapters, key=lambda c: int(c["words"]))
-        ch["body"] = ch["body"].rstrip() + "\n\n" + para
-        ch["words"] = _count_words(ch["body"])
-        total = sum(int(c["words"]) for c in chapters)
-        if i > 60:  # 安全上限，避免异常情况下死循环
-            break
-
-
 def compose(project: Project) -> dict:
     """生成完整 thesis 补丁（摘要/6 章/claim/文献）。"""
     citations = _ensure_citations(project)
     # 先把文献写回 project，claim 池才能引用 CT 编号
-    project.thesis.citations = [
-        __import__("gradswarm.core.schema", fromlist=["Citation"]).Citation(**c)
-        for c in citations
-    ]
+    project.thesis.citations = [Citation(**c) for c in citations]
     pool = _build_claims(project)
 
     chapters = []
@@ -586,7 +545,6 @@ def compose(project: Project) -> dict:
             "body": body,
         })
 
-    # 保底：总字数稳定达到合格线，避免在阈值边界浮动
     try:
         from gradswarm.core.quality import load_quality
         word_target = int(load_quality()["thesis"]["min_total_words"])

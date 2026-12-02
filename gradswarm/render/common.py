@@ -143,7 +143,14 @@ def trace_rows(project: Project) -> list[dict]:
 
 
 def _citation_kind(cite: Any) -> str:
-    """题录类型：DOI 期刊；标准号/国家标准 → [S]；有 URL 网页 → [EB/OL]；其余会议/专著。"""
+    """优先按 raw 中 GB/T 7714 类型标记（[J]/[C]/[M]/[S]/[D]/[EB/OL]）选模板；
+    无标记时再退回启发式（DOI 期刊；标准号；URL 网页；venue 会议；专著）。"""
+    raw = getattr(cite, "raw", "") or ""
+    tag = re.search(r"\[(J|C|M|S|D|EB/OL|N|R)\]", raw)
+    tag_map = {"J": "journal", "C": "conference", "M": "book", "S": "standard",
+               "D": "book", "N": "journal", "R": "journal", "EB/OL": "web"}
+    if tag:
+        return tag_map.get(tag.group(1), "default")
     blob = f"{cite.title or ''} {cite.venue or ''} {cite.raw or ''}"
     if cite.doi:
         return "journal"

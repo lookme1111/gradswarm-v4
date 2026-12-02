@@ -11,17 +11,39 @@ import { getDomain, listDomains, type DomainDetail, type DomainInfo, type Wizard
 
 const DOMAIN_ICON: Record<string, typeof Globe> = { web: Globe, ic: Cpu, other: Box };
 
+const WIZARD_DRAFT_KEY = "gradswarm.wizard.draft.v1";
+
+type WizardDraft = {
+  domainId: string | null;
+  stepIdx: number;
+  answers: Record<string, string | string[]>;
+  comps: string[];
+};
+
+function loadDraft(): WizardDraft | null {
+  try {
+    const raw = localStorage.getItem(WIZARD_DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as WizardDraft;
+    if (!d || typeof d.stepIdx !== "number" || !d.answers) return null;
+    return d;
+  } catch {
+    return null;
+  }
+}
+
 export function WizardPanel() {
   const { wizardRun, phase, config } = useRun();
+  const [initial] = useState(loadDraft);
   const [domains, setDomains] = useState<DomainInfo[]>([]);
-  const [domainId, setDomainId] = useState<string | null>(null);
+  const [domainId, setDomainId] = useState<string | null>(initial?.domainId ?? null);
   const [domain, setDomain] = useState<DomainDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   // 向导进度：steps 索引；-1 表示还在选方向
-  const [stepIdx, setStepIdx] = useState(-1);
-  const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
-  const [comps, setComps] = useState<string[]>([]);
+  const [stepIdx, setStepIdx] = useState(initial?.stepIdx ?? -1);
+  const [answers, setAnswers] = useState<Record<string, string | string[]>>(initial?.answers ?? {});
+  const [comps, setComps] = useState<string[]>(initial?.comps ?? []);
   const [generating, setGenerating] = useState(false);
   const running = phase === "running";
 
@@ -39,6 +61,38 @@ export function WizardPanel() {
   }, []);
 
   useEffect(() => { loadDomains(); }, [loadDomains]);
+
+  // 刷新/重进后，按草稿里的 domainId 重新拉取方向详情，恢复中间态
+  useEffect(() => {
+    if (!initial?.domainId) return;
+    let cancelled = false;
+    setLoading(true);
+    getDomain(initial.domainId)
+      .then((d) => { if (!cancelled) setDomain(d); })
+      .catch((e) => {
+        if (cancelled) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setDomainId(null);
+        setStepIdx(-1);
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 中间态持久化：回到方向选择时清除草稿
+  useEffect(() => {
+    try {
+      if (domainId === null) {
+        localStorage.removeItem(WIZARD_DRAFT_KEY);
+        return;
+      }
+      const draft: WizardDraft = { domainId, stepIdx, answers, comps };
+      localStorage.setItem(WIZARD_DRAFT_KEY, JSON.stringify(draft));
+    } catch {
+      /* 存储不可用时静默降级，不影响向导使用 */
+    }
+  }, [domainId, stepIdx, answers, comps]);
 
   const pickDomain = async (id: string) => {
     setDomainId(id);
@@ -100,6 +154,12 @@ export function WizardPanel() {
       if (hasComps) payload.optimization_components = comps;
       await wizardRun(domainId, payload);
       toast.success("题目已生成，开始运行全流程");
+      // 已提交运行：清除向导草稿并回到初始，避免下次进入残留旧选题
+      setDomain(null);
+      setDomainId(null);
+      setStepIdx(-1);
+      setAnswers({});
+      setComps([]);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
       setGenerating(false);

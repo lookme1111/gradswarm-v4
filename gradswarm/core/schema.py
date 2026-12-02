@@ -141,7 +141,7 @@ class Iface(Model):
 
 class Evidence(Model):
     kind: Literal["run", "log", "dataset", "metric", "experiment", "artifact", "citation",
-                  "requirement", "module", "interface"]
+                  "requirement", "module", "interface", "offline_sim", "offline_estimate"]
     ref: str
     sha256: Optional[str] = None
 

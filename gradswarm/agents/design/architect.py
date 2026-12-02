@@ -285,11 +285,11 @@ class ArchitectAgent(BaseAgent):
             modules = [
                 {"id": "M1", "name": "相位累加器", "responsibility": "每个时钟沿按频率控制字 ftw 累加相位。", "depends_on": [],
                  "interfaces": [{"id": "IF1-OUT", "name": "相位地址", "kind": "output", "contract": "输出相位高 ADDR_W 位到波形映射模块。"}]},
-                {"id": "M2", "name": "波形映射模块", "responsibility": "把相位地址映射为三角/方波/正弦幅度。", "depends_on": ["M1"],
+                {"id": "M2", "name": "波形映射", "responsibility": "把相位地址映射为三角/方波/正弦幅度。", "depends_on": ["M1"],
                  "interfaces": [{"id": "IF2-OUT", "name": "波形幅度", "kind": "output", "contract": "输出 DATA_W 位原始幅度。"}]},
                 {"id": "M3", "name": "波形选择与输出寄存器", "responsibility": "按 wave_sel 选择波形并打拍输出。", "depends_on": ["M2"],
                  "interfaces": [{"id": "IF3-OUT", "name": "输出波形", "kind": "output", "contract": "输出稳定 wave_out 到 DAC 接口。"}]},
-                {"id": "M4", "name": "控制接口模块", "responsibility": "锁存 ftw 与 wave_sel 等配置参数。", "depends_on": [],
+                {"id": "M4", "name": "控制接口", "responsibility": "锁存 ftw 与 wave_sel 等配置参数。", "depends_on": [],
                  "interfaces": [{"id": "IF4-OUT", "name": "配置总线", "kind": "api", "contract": "并行配置 ftw/wave_sel，复位时给默认值。"}]},
             ]
             interfaces = [

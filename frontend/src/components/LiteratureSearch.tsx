@@ -12,19 +12,23 @@ export function LiteratureSearch() {
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<LiteratureItem[]>([]);
   const [error, setError] = useState("");
+  const [sourceErrors, setSourceErrors] = useState("");
   const [saving, setSaving] = useState(false);
 
   const search = async () => {
     if (!query.trim()) return;
     setLoading(true);
     setError("");
+    setSourceErrors("");
     setResults([]);
     try {
       const r = await literatureSearch(query.trim(), "crossref,arxiv,semantic_scholar", 8);
       setResults(r.results ?? []);
       const errs = Object.entries(r.errors ?? {});
-      if (errs.length) setError(errs.map(([k, v]) => `${k}: ${v}`).join("；"));
-      if (!(r.results ?? []).length) setError("未检索到结果，试试英文技术词（如 RISC-V pipeline / React Flask）");
+      if (errs.length) setSourceErrors(errs.map(([k, v]) => `${k}: ${v}`).join("；"));
+      if (!(r.results ?? []).length) {
+        setError("未检索到结果；可能是当前网络被限流，建议稍后重试，或改用英文技术词（如 RISC-V pipeline / DDS Verilog）");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -72,10 +76,21 @@ export function LiteratureSearch() {
         )}
       </div>
 
+      {loading && (
+        <p className="hairline bg-card p-3 font-mono text-xs text-muted-foreground">
+          <Loader2 className="mr-1 inline h-3.5 w-3.5 animate-spin" />
+          正在并行检索 Crossref / arXiv / Semantic Scholar，约 8-10 秒返回，请勿重复点击…
+        </p>
+      )}
+
       {config.tier === "mock" && (
         <p className="font-mono text-xs text-muted-foreground">
-          当前为 mock 档（离线演示），检索走 Crossref 但落库需 live 运行目录。
+          当前为 mock 档（离线演示），检索走真实源但落库需 live 运行目录。
         </p>
+      )}
+
+      {sourceErrors && (
+        <p className="font-mono text-xs text-muted-foreground">部分来源未取回：{sourceErrors}</p>
       )}
 
       {error && <p className="hairline bg-card p-3 font-mono text-xs text-warning">{error}</p>}
