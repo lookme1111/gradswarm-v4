@@ -474,17 +474,23 @@ class BuilderAgent(BaseAgent):
 
     def _build_ic(self, ctx: Context, notes: str = "") -> dict:
         topic = ctx.project.topic
-        core_v = codegen.render_ic_core(topic.title)
-        tb_v = codegen.render_ic_tb(topic.title)
+        kind = codegen.select_ic_kind(topic.title)
+        core_v = codegen.render_ic_core_by_kind(kind, topic.title)
+        tb_v = codegen.render_ic_tb_by_kind(kind, topic.title)
+        kind_desc = {
+            "dds": "参数化 DDS 直接数字频率合成器（相位累加器 + 多波形输出）",
+            "uart": "参数化 UART 并转串发送器（状态机实现）",
+            "riscv": "简化三级流水 RISC-V 核（取指/译码/执行）",
+        }.get(kind, "数字逻辑核")
         readme = (
             f"# {topic.title} —— RTL 工程\n\n"
             "> 教学演示级 RTL，用于跑通流程与仿真验证，非完整商用实现。\n\n"
             "## 仿真（需 iverilog）\n\n```bash\n"
             "iverilog -o sim artifacts/rtl/tb.v artifacts/rtl/core.v\n"
             "vvp sim\n```\n\n"
-            "## 说明\n\n- `core.v`：简化三级流水 RISC-V 核（取指/译码/执行）；\n"
-            "- `tb.v`：testbench，载入演示程序并导出 `wave.vcd`；\n"
-            "- 波形与资源报告截图由 runner 阶段采集，作为论文依据。\n"
+            f"## 说明\n\n- `core.v`：{kind_desc}；\n"
+            "- `tb.v`：testbench，导出 `wave.vcd`；\n"
+            "- 波形与资源报告由 runner 阶段采集，作为论文依据。\n"
             + self._notes_block(notes)
         )
         return self._register(ctx, [

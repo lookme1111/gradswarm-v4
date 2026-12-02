@@ -306,7 +306,10 @@ module tb;
     initial begin
         clk = 0; rst_n = 0;
         #12 rst_n = 1;
-        #200 $finish;
+        #200 begin
+            $display("$finish called at %0t", $realtime);
+            $finish;
+        end
     end
 
     always @(posedge clk) begin
@@ -322,6 +325,209 @@ module tb;
     end
 endmodule
 '''
+
+
+# --------------------------------------------------------------------------- #
+# 动态 IC 模板：DDS / UART（按题目关键词路由，不再只有 RISC-V）
+# --------------------------------------------------------------------------- #
+DDS_CORE_TEMPLATE = r'''// __TITLE__
+// 参数化 DDS 直接数字频率合成器（教学演示，可综合，自包含无需外部存储器）。
+`timescale 1ns/1ps
+
+module dds_core #(
+    parameter PHASE_W = 32,
+    parameter ADDR_W  = 12,
+    parameter DATA_W  = 8
+)(
+    input  wire                  clk,
+    input  wire                  rst_n,
+    input  wire [PHASE_W-1:0]    ftw,       // 频率控制字
+    input  wire [1:0]            wave_sel,  // 0=三角 1=方波 2=正弦近似
+    output reg  [DATA_W-1:0]     wave_out
+);
+    reg [PHASE_W-1:0] phase;
+    wire [ADDR_W-1:0] addr;
+    wire [DATA_W-1:0] amp;
+    wire [DATA_W-1:0] tri_w;
+    wire [DATA_W-1:0] sq_w;
+    wire [DATA_W-1:0] sine_w;
+
+    assign addr = phase[PHASE_W-1 -: ADDR_W];
+    assign amp  = addr[ADDR_W-1 -: DATA_W];
+
+    // 相位累加器
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) phase <= {PHASE_W{1'b0}};
+        else        phase <= phase + ftw;
+    end
+
+    // 三角波 / 方波 / 正弦近似（自包含，不依赖外部 mem）
+    assign tri_w  = addr[ADDR_W-1] ? ({DATA_W{1'b1}} - amp) : amp;
+    assign sq_w   = addr[ADDR_W-1] ? {DATA_W{1'b1}} : {DATA_W{1'b0}};
+    assign sine_w = tri_w ^ (amp >> 1);
+
+    always @(*) begin
+        case (wave_sel)
+            2'd1: wave_out = sq_w;
+            2'd2: wave_out = sine_w;
+            default: wave_out = tri_w;
+        endcase
+    end
+endmodule
+'''
+
+DDS_TB_TEMPLATE = r'''// __TITLE__ —— testbench
+`timescale 1ns/1ps
+
+module tb;
+    reg clk;
+    reg rst_n;
+    reg [31:0] ftw;
+    reg [1:0]  wave_sel;
+    wire [7:0] wave_out;
+
+    dds_core #(.PHASE_W(32), .ADDR_W(12), .DATA_W(8)) dut (
+        .clk(clk), .rst_n(rst_n), .ftw(ftw),
+        .wave_sel(wave_sel), .wave_out(wave_out)
+    );
+
+    always #5 clk = ~clk;
+    initial begin
+        clk = 0; rst_n = 0; ftw = 32'd85899; wave_sel = 0;
+        #12 rst_n = 1;
+        #400 begin
+            $display("$finish called at %0t", $realtime);
+            $finish;
+        end
+    end
+
+    initial begin
+        $dumpfile("wave.vcd");
+        $dumpvars(0, tb);
+        $display("[TB] DDS 仿真开始，波形导出 wave.vcd");
+    end
+endmodule
+'''
+
+
+UART_CORE_TEMPLATE = r'''// __TITLE__
+// 参数化 UART 并转串发送器（教学演示，可综合，状态机实现）。
+`timescale 1ns/1ps
+
+module uart_core #(
+    parameter CLKS_PER_BIT = 10
+)(
+    input  wire       clk,
+    input  wire       rst_n,
+    input  wire [7:0] tx_byte,
+    input  wire       tx_start,
+    output reg        tx,
+    output reg        tx_busy
+);
+    localparam IDLE=0, START=1, DATA=2, STOP=3;
+    reg [1:0] state;
+    reg [15:0] clk_cnt;
+    reg [2:0] bit_idx;
+    reg [7:0] data_buf;
+
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            state <= IDLE; tx <= 1; tx_busy <= 0;
+            clk_cnt <= 0; bit_idx <= 0; data_buf <= 0;
+        end else begin
+            case (state)
+                IDLE: begin
+                    tx <= 1; tx_busy <= 0; clk_cnt <= 0; bit_idx <= 0;
+                    if (tx_start) begin
+                        data_buf <= tx_byte; tx_busy <= 1; state <= START;
+                    end
+                end
+                START: begin
+                    tx <= 0;
+                    if (clk_cnt == CLKS_PER_BIT-1) begin
+                        clk_cnt <= 0; state <= DATA;
+                    end else clk_cnt <= clk_cnt + 1;
+                end
+                DATA: begin
+                    tx <= data_buf[bit_idx];
+                    if (clk_cnt == CLKS_PER_BIT-1) begin
+                        clk_cnt <= 0;
+                        if (bit_idx == 7) begin bit_idx <= 0; state <= STOP; end
+                        else bit_idx <= bit_idx + 1;
+                    end else clk_cnt <= clk_cnt + 1;
+                end
+                STOP: begin
+                    tx <= 1;
+                    if (clk_cnt == CLKS_PER_BIT-1) begin
+                        tx_busy <= 0; state <= IDLE;
+                    end else clk_cnt <= clk_cnt + 1;
+                end
+            endcase
+        end
+    end
+endmodule
+'''
+
+UART_TB_TEMPLATE = r'''// __TITLE__ —— testbench
+`timescale 1ns/1ps
+
+module tb;
+    reg clk;
+    reg rst_n;
+    reg [7:0] tx_byte;
+    reg tx_start;
+    wire tx;
+    wire tx_busy;
+
+    uart_core #(.CLKS_PER_BIT(10)) dut (
+        .clk(clk), .rst_n(rst_n), .tx_byte(tx_byte),
+        .tx_start(tx_start), .tx(tx), .tx_busy(tx_busy)
+    );
+
+    always #5 clk = ~clk;
+    initial begin
+        clk = 0; rst_n = 0; tx_byte = 8'h55; tx_start = 0;
+        #12 rst_n = 1;
+        #20 tx_start = 1;
+        #10 tx_start = 0;
+        #1200 begin
+            $display("$finish called at %0t", $realtime);
+            $finish;
+        end
+    end
+
+    initial begin
+        $dumpfile("wave.vcd");
+        $dumpvars(0, tb);
+        $display("[TB] UART 发送仿真开始，波形导出 wave.vcd");
+    end
+endmodule
+'''
+
+
+def select_ic_kind(title: str) -> str:
+    """按题目关键词识别 IC 工程类型；未命中时回退通用 RISC-V。"""
+    if any(k in title for k in ("DDS", "频率合成", "信号发生器", "信号源", "波形")):
+        return "dds"
+    if any(k in title.upper() for k in ("UART", "串口", "串行通信")):
+        return "uart"
+    return "riscv"
+
+
+def render_ic_core_by_kind(kind: str, title: str) -> str:
+    if kind == "dds":
+        return DDS_CORE_TEMPLATE.replace("__TITLE__", title)
+    if kind == "uart":
+        return UART_CORE_TEMPLATE.replace("__TITLE__", title)
+    return render_ic_core(title)
+
+
+def render_ic_tb_by_kind(kind: str, title: str) -> str:
+    if kind == "dds":
+        return DDS_TB_TEMPLATE.replace("__TITLE__", title)
+    if kind == "uart":
+        return UART_TB_TEMPLATE.replace("__TITLE__", title)
+    return render_ic_tb(title)
 
 
 def render_web_index(title: str, subtype: str, beauty: str, seed: int) -> str:

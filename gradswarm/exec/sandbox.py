@@ -219,7 +219,8 @@ class Sandbox:
             stderr += f"\n[sandbox] os error: {exc}"
 
         duration_s = time.perf_counter() - started
-        log_path = self._write_log(tag, cmd, cwd, exit_code or -1, duration_s, stdout, stderr)
+        log_code = exit_code if exit_code is not None else -1
+        log_path = self._write_log(tag, cmd, cwd, log_code, duration_s, stdout, stderr)
         return ExecResult(
             exit_code=exit_code if exit_code is not None else -1,
             stdout=stdout,

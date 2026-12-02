@@ -70,6 +70,29 @@ def _body_to_tex(body: str) -> list[dict]:
     return out
 
 
+def _stage_image(art: Any, project: Project, out_dir: Path) -> str:
+    """定位图片并复制到 LaTeX 编译目录，返回纯文件名（不含空格/子目录）。"""
+    out_dir = Path(out_dir)
+    name = Path(art.path).name
+    candidates = [
+        out_dir / art.path,
+        out_dir.parent / "figures" / name,
+        out_dir / "figures" / name,
+    ]
+    located = next((c for c in candidates if c.exists()), None)
+    if located is None:
+        # 兜底：在运行目录下按文件名递归搜索
+        for found in out_dir.rglob(name):
+            located = found
+            break
+    if located is None:
+        return name  # 让 xelatex 报错信息保持可读
+    target = out_dir / name
+    if located.resolve() != target.resolve():
+        shutil.copy2(located, target)
+    return name
+
+
 def _has_ctex() -> bool:
     """检测本机是否装了 ctex；缺失时模板回退 article + fontspec/xeCJK。"""
     if not shutil.which("kpsewhich"):
@@ -103,8 +126,7 @@ def render_latex(project: Project, out_dir: Path, template_override: Path | None
 
     figures = []
     for idx, art in enumerate(chart_entries(project, out_dir), start=1):
-        img = resolve_image(out_dir, art.path)
-        rel = Path(os.path.relpath(img, out_dir)).as_posix() if img else art.path
+        rel = _stage_image(art, project, out_dir)
         figures.append({
             "path": rel,
             "caption": _inline_tex(figure_caption(art, idx)),
@@ -124,7 +146,7 @@ def render_latex(project: Project, out_dir: Path, template_override: Path | None
         college=_inline_tex(cover.get("college", "____待填")),
         major=_inline_tex(cover.get("major", "____待填") or project.topic.major),
         title=_inline_tex(project.topic.title),
-        title_en=_inline_tex(project.topic.title_en),
+        title_en=_inline_tex(project.topic.title_en or "English Title to be Filled"),
         author=_inline_tex(cover.get("author", "____待填")),
         student_id=_inline_tex(cover.get("student_id", "____待填")),
         supervisor=_inline_tex(cover.get("supervisor", "____待填")),

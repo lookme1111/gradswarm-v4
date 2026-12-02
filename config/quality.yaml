@@ -1,0 +1,38 @@
+# 合格质量标准（gradswarm 自动评审与自动修复的唯一判定依据）
+# 本文件取代原先散落在 gates.py 里的硬编码阈值；改这里即可调整"合格线"，无需改代码。
+# 字数口径与 verify/traceability._count_words 一致：中文字符 + 连续 ASCII 词。
+schema_version: "1.0"
+
+# 自动闭环控制
+autopilot:
+  max_rounds: 4            # 每个阶段最多"生成→评审→修复"的轮数
+  fail_on_exhaust: true    # 达到上限仍不合格：true=判定该 run 失败并停止；false=带警告放行
+  final_audit: true        # 全流程结束后再做一次整体合格审计
+
+# 论文质量标准
+thesis:
+  chapter_count: 6
+  min_words_per_chapter: 1000
+  min_total_words: 8000
+  min_claims_per_chapter: 2
+  min_abstract_cjk: 220
+  require_english_abstract: true
+  citations:
+    min_total: 12
+    min_english: 3            # 英文文献条数
+    min_recent_5_years: 4     # 近 5 年文献条数（年份按运行当年动态计算）
+    require_diverse_types: true
+  figures:
+    min_total: 5              # 图表/截图总数
+
+# 设计轨质量标准
+design:
+  min_requirements: 5
+  min_functional: 3
+  min_approaches: 3
+  min_modules: 4
+  min_interfaces: 3
+  min_metrics: 2
+  min_experiments: 1
+  require_code: true
+  require_successful_run: true

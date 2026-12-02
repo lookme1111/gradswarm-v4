@@ -1,0 +1,45 @@
+id: ic_uart_tx
+title: 基于 FPGA 的 UART 异步串行通信接口设计与实现
+title_en: Design and Implementation of a UART Asynchronous Serial Communication Interface Based on FPGA
+degree: 本科
+major: 电子信息工程
+school_template: generic
+citation_style: gbt7714
+language: zh
+keywords: [UART, 串行通信, FPGA, Verilog HDL, 波特率, 状态机, 仿真]
+background: |
+  通用异步收发器（UART）结构简单、无需共享时钟、仅用两根信号线即可完成全双工通信，
+  是嵌入式系统中最常用的低速串行接口之一。在 FPGA 内用状态机实现可配置波特率的 UART
+  发送器，可深入理解并行到串行的转换、起始位与停止位约定、采样节拍生成等数字设计方法，
+  且能用开源 EDA 工具链完成离线仿真验证，适合作为集成电路与接口方向的工程课题。
+problem: |
+  在零预算、仅依赖开源 EDA 工具链的条件下，如何用 Verilog HDL 在 FPGA 上设计一个
+  可综合、可验证的 UART 发送器，实现并行字节的锁存、按可配置波特率逐位串行输出、
+  起始位与停止位自动插入，并通过 testbench 仿真核对发送时序与位宽的正确性。
+objectives:
+  - 完成 UART 帧格式与波特率时钟分频原理分析，确定 CLKS_PER_BIT 参数
+  - 设计并实现波特率时钟发生器、发送状态机、数据缓冲与控制状态寄存器等 RTL 模块
+  - 实现 IDLE/START/DATA/STOP 状态切换，自动插入起始位与停止位
+  - 搭建 testbench 触发一次完整发送，用 iverilog 仿真核对串行输出时序
+  - 用 yosys 综合统计资源占用，采集仿真波形作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware: [FPGA 开发板, 普通 PC]
+  software: [开源 EDA 工具链, iverilog, vvp, yosys, Verilog HDL]
+evaluation:
+  primary_metric: 发送波特率误差
+  secondary_metric: area_lut
+  unit: 周期
+data_sources:
+  - synthetic: 仿真激励与综合报告（由验证流程生成）
+domain: ic
+wizard:
+  domain: ic
+  topic_area: uart_interface
+  architecture: state_machine
+  protocol:
+  - uart
+  optimization_components:
+  - baud_rate_generator
+  detail: 可配置波特率的 UART 串行发送器

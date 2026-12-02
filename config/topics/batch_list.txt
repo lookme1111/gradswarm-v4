@@ -1,0 +1,4 @@
+# 批量生产题目清单（每行一个 topic 路径或 id）
+config/topics/ic_dds_signal.yaml
+config/topics/ic_uart.yaml
+config/topics/web_elder_health.yaml

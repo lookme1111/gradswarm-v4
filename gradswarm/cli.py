@@ -171,7 +171,16 @@ def build_parser() -> argparse.ArgumentParser:
     add_stage_cmd("review", "论文轨：reviewer 审稿")
     add_stage_cmd("defend", "论文轨：defender 生成答辩问题")
     add_stage_cmd("all", "全流程：全部阶段 + verify + export")
+    add_stage_cmd("auto", "无人值守：自动生成→评审→修复闭环，直到合格（推荐）")
     add_stage_cmd("export", "渲染产物：Markdown / LaTeX / DOCX / 图表")
+
+    p_batch = sub.add_parser("batch", parents=[common],
+                             help="批量生产：读题目清单逐个 auto，独立目录并出批量报告")
+    p_batch.add_argument("--topics", required=True, help="题目清单文件（每行一个 topic 路径或 id，# 注释）")
+    p_batch.add_argument("--out-root", default="runs/batch", help="批量输出根目录（默认 runs/batch）")
+    p_batch.add_argument("--mock", action="store_true", help="强制离线 mock，不调任何大模型")
+    p_batch.add_argument("--profile", default=None, help="模型档名（live 时覆盖默认配置）")
+    p_batch.add_argument("--seed", type=int, default=42, help="随机种子")
 
     p_verify = sub.add_parser("verify", parents=[common], help="引用核验 + 数字溯源核验")
     p_verify.add_argument("--offline", action="store_true", help="不联网核验引用")
@@ -317,6 +326,82 @@ def cmd_defend(args: argparse.Namespace) -> int:
 
 def cmd_all(args: argparse.Namespace) -> int:
     return cmd_pipeline(args, ALL_STAGES, run_verify=True, run_export=True)
+
+
+def cmd_auto(args: argparse.Namespace) -> int:
+    """无人值守自动闭环：生成→评审→修复，直到合格，并打印质量报告。"""
+    autopilot_mod = _require("gradswarm.core.autopilot")
+    quality_mod = _require("gradswarm.core.quality")
+
+    run_dir = _resolve_run_dir(args.run_dir)
+    _require_project(run_dir)
+
+    config = _require("gradswarm.core.config")
+    store_mod = _require("gradswarm.core.store")
+    router_mod = _require("gradswarm.core.router")
+    logbook_mod = _require("gradswarm.core.logbook")
+
+    env = config.load_env()
+    models_cfg = config.load_models_cfg()
+    profile_name = args.profile
+    if args.mock:
+        profile_name = "mock"
+    elif not profile_name:
+        profile_name, _ = config.resolve_profile(models_cfg, env, None)
+
+    store = store_mod.ProjectStore.load(run_dir)
+    router = router_mod.ModelRouter(models_cfg, profile_name)
+    logbook = logbook_mod.Logbook(run_dir)
+    profile_cfg = config.load_profile_cfg(ROOT)
+    quality = quality_mod.load_quality()
+    agents = _build_agents()
+
+    pilot = autopilot_mod.AutoPilot(
+        store, router, profile_cfg, logbook, agents, quality
+    )
+    print(f"[auto] 开始无人值守闭环：{run_dir}（模式档：{profile_name}，"
+          f"每阶段最多 {quality['autopilot']['max_rounds']} 轮）")
+
+    report = pilot.run()
+
+    print("\n===== 各阶段结果 =====")
+    for stage, oc in report["stages"].items():
+        tag = {"pass": "✓ 合格", "pass_warn": "△ 带警告放行", "fail": "✗ 失败"}.get(
+            oc["status"], oc["status"])
+        print(f"  {stage:<10} {tag}　轮次 {oc['rounds']}")
+        for issue in oc["open_issues"]:
+            print(f"      - {issue}")
+
+    final = report["final"]
+    print("\n===== 最终质量审计 =====")
+    print(f"  总体：{final['overall']}　卡点：{final['blocked_at'] or '无'}")
+    for issue in final["open_findings"]:
+        print(f"  - {issue}")
+
+    # 合格后自动导出可交稿产物
+    if final["overall"] in ("pass", "pass_warn"):
+        print("\n[auto] 已合格，自动导出交稿产物 …")
+        cmd_export(args, store=store)
+        return OK
+    return BLOCKER
+
+
+def cmd_batch(args: argparse.Namespace) -> int:
+    """批量生产：读清单逐个无人值守生成，独立目录，出批量汇总报告。"""
+    batch_mod = _require("gradswarm.core.batch")
+    out_root = _resolve_run_dir(args.out_root)
+    print(f"[batch] 读取题目清单：{args.topics}；输出根：{out_root}（mock={args.mock}）")
+    summary = batch_mod.run_batch(
+        args.topics, out_root, mock=args.mock, profile=args.profile, seed=args.seed,
+    )
+    print("\n===== 批量结果 =====")
+    for x in summary["items"]:
+        tag = "✓" if x["overall"] in ("pass", "pass_warn") else "✗"
+        print(f"  {tag} {x['title']} → {x['overall']}（卡点：{x['blocked_at'] or '无'}）")
+    print(f"\n[batch] 共 {summary['total']}，合格 {summary['passed']}，失败 {summary['failed']}")
+    print(f"[batch] 报告：{out_root / 'batch_report.md'}")
+    print(f"[batch] 机器报告：{out_root / 'batch_report.json'}")
+    return OK if summary["failed"] == 0 else BLOCKER
 
 
 def _next_artifact_id(project: Project) -> str:
@@ -750,6 +835,8 @@ HANDLERS = {
     "review": cmd_review,
     "defend": cmd_defend,
     "all": cmd_all,
+    "auto": cmd_auto,
+    "batch": cmd_batch,
     "export": cmd_export,
     "verify": cmd_verify,
     "status": cmd_status,

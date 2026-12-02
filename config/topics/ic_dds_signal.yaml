@@ -1,0 +1,47 @@
+id: ic_dds_signal
+title: 基于 FPGA 的 DDS 直接数字频率合成信号发生器设计与实现
+title_en: Design and Implementation of a DDS Direct Digital Frequency Synthesis Signal Generator Based on FPGA
+degree: 本科
+major: 电子信息工程
+school_template: generic
+citation_style: gbt7714
+language: zh
+keywords: [DDS, 相位累加器, FPGA, Verilog HDL, 波形查找表, 信号发生器, 仿真与综合]
+background: |
+  直接数字频率合成（DDS）具有频率分辨率高、切换速度快、相位连续、便于数字化控制等优点，
+  在通信、仪器仪表和自动测试领域应用广泛。以 FPGA 为载体实现 DDS，可把相位累加、波形查找、
+  输出控制等全部环节集成在单片可编程逻辑中，开发周期短、可重构性强，且能用开源 EDA 工具链
+  完成仿真与综合验证，适合作为集成电路与嵌入式方向的工程课题。
+problem: |
+  在无专用 DDS 芯片、零预算、仅依赖开源 EDA 工具链的条件下，如何用 Verilog HDL 在 FPGA 上
+  设计一个可综合、可验证的 DDS 信号发生器，实现频率控制字驱动的相位累加、多波形查找表输出、
+  频率与波形可调，并通过仿真与综合量化其频率分辨率、相位精度与资源占用。
+objectives:
+  - 完成 DDS 工作原理分析与频率控制字、相位累加位宽的参数化设计
+  - 设计并实现相位累加器、波形查找表 ROM、输出寄存器与 DAC 接口等 RTL 模块
+  - 支持正弦、方波、三角波等多种波形与频率可调，参数可通过控制接口配置
+  - 搭建 testbench 验证平台，用 iverilog 仿真核对相位与输出波形的正确性
+  - 用 yosys 完成逻辑综合，统计 LUT/FF/BRAM 资源占用并做位宽对比实验
+  - 采集仿真波形与综合报告截图作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware: [FPGA 开发板, 普通 PC]
+  software: [开源 EDA 工具链, iverilog, vvp, yosys, Verilog HDL]
+evaluation:
+  primary_metric: 频率分辨率
+  secondary_metric: area_lut
+  unit: Hz
+data_sources:
+  - synthetic: 仿真激励与综合报告（由验证流程生成）
+domain: ic
+wizard:
+  domain: ic
+  topic_area: dds_generator
+  architecture: pipelined_accumulator
+  protocol:
+  - parallel_bus
+  optimization_components:
+  - parameterized_rom
+  - phase_dithering
+  detail: 多波形、频率可调的 DDS 信号发生器

@@ -71,7 +71,7 @@
 {% for fig in figures %}
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.8\textwidth]{ {{ fig.path }} }
+\includegraphics[width=0.8\textwidth]{ {{- fig.path -}} }
 \\
 {\small {{ fig.caption }}}
 \end{figure}

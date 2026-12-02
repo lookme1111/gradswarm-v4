@@ -136,60 +136,16 @@ class WriterAgent(BaseAgent):
 
     # ------------------------------------------------------------------ mock
     def mock_output(self, ctx: Context) -> dict:
+        from gradswarm.agents.thesis import composer
+
         project = ctx.project
-        claims: list[_Claim] = []
-        registry: dict[str, str] = {}
-        counter = {"n": 0}
+        patch = composer.compose(project)
 
-        def register(chapter: str, text: str, ref: str) -> str:
-            counter["n"] += 1
-            cid = f"C{counter['n']}"
-            prefix = "".join(ch for ch in ref if ch.isalpha()).upper()
-            claims.append(_Claim(
-                id=cid, chapter=chapter, text=text,
-                evidence=_Evidence(kind=_KIND.get(prefix, "artifact"), ref=ref),
-            ))
-            registry[ref] = cid
-            return cid
+        chapters = [_Chapter(**c) for c in patch["chapters"]]
+        claims = [_Claim(**c) for c in patch["claims"]]
+        citations = [_Citation(**c) for c in patch["citations"]]
+        outline = [_Outline(**o) for o in patch["outline"]]
 
-        # 先把可引用事实全部登记，正文与摘要共用同一批 claim
-        for req in project.requirements:
-            register("1", req.text, req.id)
-        for cite in project.thesis.citations:
-            register("2", f"参考文献 {cite.id}", cite.id)
-        for mod in project.design.architecture.modules:
-            register("3", f"模块 {mod.id} {mod.name}", mod.id)
-        for iface in project.design.interfaces:
-            register("3", f"接口 {iface.id} {iface.name}", iface.id)
-        for exp in project.design.experiments:
-            register("3", f"实验 {exp.id}", exp.id)
-        for metric in project.design.metrics:
-            register("3", f"指标 {metric.id} {metric.name}", metric.id)
-        for run in project.design.runs:
-            register("3", f"运行 {run.id}", run.id)
-        for art in project.design.artifacts:
-            if getattr(art, "kind", "") == "screenshot":
-                register("3", f"运行截图 {art.id}（{Path(art.path).name}）", art.id)
-
-        def cid(ref: str) -> str:
-            return registry.get(ref, "")
-
-        ch1 = self._chapter1(project, cid)
-        ch2 = self._chapter2(project, cid)
-        ch3, ch3_claims = self._chapter3(project, cid)
-        abstract, abstract_en = self._abstract(project, cid)
-
-        chapters = [
-            _Chapter(no="1", title="绪论", file="thesis/chapter1.md",
-                     words=_count_words(ch1), claims=self._claims_for(ch1), body=ch1),
-            _Chapter(no="2", title="相关技术与需求分析", file="thesis/chapter2.md",
-                     words=_count_words(ch2), claims=self._claims_for(ch2), body=ch2),
-            _Chapter(no="3", title="系统设计与实现", file="thesis/chapter3.md",
-                     words=_count_words(ch3), claims=ch3_claims, body=ch3),
-        ]
-
-        outline = self._outline(project)
-        citations = self._citations(project)
         # 先挂到 project 上，清洗副本时才能解析 claim 脚标
         project.thesis.claims = claims
         project.thesis.citations = citations
@@ -197,16 +153,16 @@ class WriterAgent(BaseAgent):
 
         return {
             "thesis": {
-                "abstract": abstract,
-                "abstract_en": abstract_en,
-                "keywords": list(project.topic.keywords)[:6],
+                "abstract": patch["abstract"],
+                "abstract_en": patch["abstract_en"],
+                "keywords": patch["keywords"],
                 "outline": [o.model_dump() for o in outline],
                 "chapters": [c.model_dump() for c in chapters],
                 "claims": [c.model_dump() for c in claims],
                 "citations": [c.model_dump() for c in citations],
             },
             "__artifacts__": artifacts,
-            "__notes__": "mock 离线生成；实验数值以 runner 真实日志为准，缺测项标 TODO-待填。",
+            "__notes__": "mock 离线生成（6 章 composer）；待核验文献已标注，期刊论文需联网替换。",
         }
 
     # ------------------------------------------------ live：模板骨架 + 模型润色

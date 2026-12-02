@@ -12,6 +12,7 @@ import hashlib
 import json
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Mapping
 
 import requests
@@ -121,7 +122,11 @@ def chat_completions(
     schema: dict[str, Any] | None,
     temperature: float,
 ) -> str:
-    """调用 OpenAI 兼容 ``/chat/completions``，返回 assistant 文本。"""
+    """调用 OpenAI 兼容 ``/chat/completions``（SSE 流式），返回拼接后的 assistant 文本。
+
+    当前网络代理对大体积非流式响应会中途断连（ChunkedEncodingError），
+    改用 stream 逐块读取可稳定拿到完整内容。
+    """
     url = f"{tier.base_url}/chat/completions"
     headers = {"Content-Type": "application/json"}
     if tier.api_key:
@@ -131,6 +136,9 @@ def chat_completions(
         "messages": [{"role": "system", "content": system}, *messages],
         "temperature": temperature,
         "max_tokens": tier.max_tokens,
+        "stream": True,
+        "stream_options": {"include_usage": True},
+        "reasoning_effort": "low",
     }
     if schema is not None:
         payload["response_format"] = {"type": "json_object"}
@@ -138,7 +146,9 @@ def chat_completions(
     response: requests.Response | None = None
     for attempt in range(MAX_ATTEMPTS):
         try:
-            response = requests.post(url, headers=headers, json=payload, timeout=60)
+            response = requests.post(
+                url, headers=headers, json=payload, timeout=120, stream=True
+            )
         except requests.RequestException as exc:
             raise ProviderError(
                 f"调用 {tier.provider}/{tier.model} 网络失败：{type(exc).__name__}；"
@@ -147,6 +157,7 @@ def chat_completions(
 
         status = response.status_code
         if status in RETRY_STATUSES:
+            response.close()
             if attempt < MAX_ATTEMPTS - 1:
                 time.sleep(BACKOFF_SECONDS[attempt])
                 continue
@@ -156,22 +167,53 @@ def chat_completions(
             )
         if 400 <= status < 500:
             hint = "API key 无效或已过期" if status in (401, 403) else "请求参数不被端点接受"
+            detail = response.text[:200]
+            response.close()
             raise ProviderError(
-                f"模型端点返回 {status}（{hint}），4xx 不重试；请核对 .env 里的端点/key/模型名。"
+                f"模型端点返回 {status}（{hint}），4xx 不重试；{detail}；"
+                "请核对 .env 里的端点/key/模型名。"
             )
         break
 
     assert response is not None
+    content = ""
+    usage = None
     try:
-        data = response.json()
-    except ValueError as exc:
-        raise ProviderError(
-            "端点返回非 JSON 响应；请核对 base_url 是否指向 OpenAI 兼容端点（/chat/completions）。"
-        ) from exc
-    choices = data.get("choices") or []
-    if not choices:
-        raise ProviderError(f"响应里没有 choices 字段；原始响应摘要：{str(data)[:200]}")
-    content = choices[0].get("message", {}).get("content")
-    if not isinstance(content, str):
-        raise ProviderError("响应 message.content 缺失或不是字符串；请核对端点返回格式。")
+        for line in response.iter_lines():
+            if not line:
+                continue
+            text = line.decode("utf-8", errors="ignore")
+            if not text.startswith("data:"):
+                continue
+            data_text = text[5:].strip()
+            if data_text == "[DONE]":
+                break
+            try:
+                data = json.loads(data_text)
+            except ValueError:
+                continue
+            if data.get("usage"):
+                usage = data["usage"]
+            choices = data.get("choices") or []
+            if choices:
+                piece = choices[0].get("delta", {}).get("content")
+                if piece:
+                    content += piece
+    finally:
+        response.close()
+
+    # 用量留痕（只写本地文件，用于控制成本，不影响返回内容）
+    try:
+        if usage:
+            usage_log = Path("runs/api_usage.jsonl")
+            usage_log.parent.mkdir(parents=True, exist_ok=True)
+            with usage_log.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(
+                    {"agent": agent, "model": tier.model, "usage": usage},
+                    ensure_ascii=False) + "\n")
+    except Exception:  # noqa: BLE001 - 监控失败不阻断主流程
+        pass
+
+    if not isinstance(content, str) or not content:
+        raise ProviderError("流式响应未返回有效 content；请重试或加 --mock 离线跑通。")
     return content

@@ -115,20 +115,88 @@ class RunnerAgent(BaseAgent):
 
         runner 的全部价值在“真跑一遍、拿真数字”。此前 live 走模型补丁，
         等于让模型口述实验结论，g5 闸门随即判定实验未执行。这里统一走执行路径，
-        模型不参与任何指标与结论的书写。
+        模型不参与任何指标与结论的书写。执行结束后统一生成证据图表并登记。
         """
         if ctx.router.is_mock:
-            return super().run(ctx)
+            result = super().run(ctx)
+        else:
+            ctx.logbook.log(self.stage, "agent_start", agent=self.name,
+                            mode=ctx.router.info().get("profile", "?"))
+            patch = self.mock_output(ctx)
+            patch = self._close_remaining_experiments(ctx, patch)
+            issues = self._schema_issues(patch) + list(self.extra_validate(patch, ctx) or [])
+            artifacts = patch.pop("__artifacts__", []) or []
+            ctx.logbook.log(self.stage, "agent_done", agent=self.name, source="live-exec",
+                            keys=sorted(patch.keys()), issues=len(issues))
+            result = AgentResult(patch=patch, artifacts=artifacts, issues=issues,
+                                 source="live-exec")
 
-        ctx.logbook.log(self.stage, "agent_start", agent=self.name,
-                        mode=ctx.router.info().get("profile", "?"))
-        patch = self.mock_output(ctx)
-        patch = self._close_remaining_experiments(ctx, patch)
-        issues = self._schema_issues(patch) + list(self.extra_validate(patch, ctx) or [])
-        artifacts = patch.pop("__artifacts__", []) or []
-        ctx.logbook.log(self.stage, "agent_done", agent=self.name, source="live-exec",
-                        keys=sorted(patch.keys()), issues=len(issues))
-        return AgentResult(patch=patch, artifacts=artifacts, issues=issues, source="live-exec")
+        return self._attach_evidence_figures(ctx, result)
+
+    def _attach_evidence_figures(self, ctx: Context, result: AgentResult) -> AgentResult:
+        """基于真实数据生成证据图，合并进 patch 与 artifacts，不丢失已有产物。
+
+        render_evidence_figures 在独立的 ctx.project 上登记 chart，其 id 与
+        result.patch 已有的 screenshot/dataset/log 撞号、且 path 只是纯文件名。
+        这里统一：按 path 判重，给每张图重新分配唯一 id，并把 path 修正为
+        相对 run 目录的完整路径（artifacts/figures/xxx.png）。
+        """
+        import hashlib
+
+        from ...render.charts import render_evidence_figures
+        from .capture import figures_dir
+
+        snapshot = list(result.patch.get("design", {}).get("artifacts", []))
+        existing_paths = {a.get("path") for a in snapshot}
+        next_num = max(
+            [int(a["id"][3:]) for a in snapshot
+             if a.get("id", "").startswith("ART") and a["id"][3:].isdigit()],
+            default=0,
+        ) + 1
+
+        fig_dir = figures_dir(ctx.run_dir)
+        # 生成图前先把本轮已回填的真实指标同步到 ctx.project，否则 render 看到的
+        # 仍是 patch 应用前的旧值（latency=None），metrics 图会被跳过。
+        patch_metrics = {m.get("id"): m for m in result.patch.get("design", {}).get("metrics", [])}
+        for mobj in ctx.project.design.metrics:
+            data = patch_metrics.get(mobj.id)
+            if data and data.get("value") is not None:
+                mobj.value = data["value"]
+                if data.get("measured_at"):
+                    mobj.measured_at = data["measured_at"]
+        render_evidence_figures(ctx.project, fig_dir)
+        rel_dir = fig_dir.resolve().relative_to(ctx.run_dir.resolve()).as_posix()
+
+        for art in list(ctx.project.design.artifacts):
+            if art.kind != "chart":
+                continue
+            fname = Path(art.path).name
+            full_rel = f"{rel_dir}/{fname}"
+            if full_rel in existing_paths:
+                continue
+            fpath = fig_dir / fname
+            data = art.model_dump(exclude_none=True)
+            data["id"] = f"ART{next_num}"
+            data["path"] = full_rel
+            if fpath.exists():
+                data["sha256"] = hashlib.sha256(fpath.read_bytes()).hexdigest()
+                data["bytes"] = fpath.stat().st_size
+            snapshot.append(data)
+            existing_paths.add(full_rel)
+            next_num += 1
+
+        result.patch.setdefault("design", {})["artifacts"] = snapshot
+
+        # 同步 result.artifacts：追加规范 chart 对象（id/path 已唯一）
+        result_art_paths = {
+            a.path if hasattr(a, "path") else a.get("path") for a in result.artifacts
+        }
+        for data in snapshot:
+            if data.get("kind") == "chart" and data["path"] not in result_art_paths:
+                result.artifacts.append(Artifact.model_validate(data))
+                result_art_paths.add(data["path"])
+        return result
+
 
     def _close_remaining_experiments(self, ctx: Context, patch: dict) -> dict:
         """只执行了主实验时，把其余实验按“未采集到数据”留痕，绝不编造结论。

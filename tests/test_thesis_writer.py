@@ -30,9 +30,9 @@ def test_writer_produces_three_traceable_chapters(ctx):
     ctx.store.apply_patch("writer", result.patch)
     ctx.store.add_artifacts(result.artifacts)
 
-    assert len(project.thesis.chapters) == 3
+    assert len(project.thesis.chapters) == 6
     for ch in project.thesis.chapters:
-        assert ch.words >= 800, f"第 {ch.no} 章字数 {ch.words}"
+        assert ch.words >= 1000, f"第 {ch.no} 章字数 {ch.words}"
         assert len(ch.claims) >= 2, f"第 {ch.no} 章 claims 不足"
         assert (ctx.run_dir / ch.file).exists(), ch.file
         assert "{{claim:" in ch.body
@@ -55,12 +55,12 @@ def test_writer_produces_three_traceable_chapters(ctx):
         _, err = resolve_evidence(project, claim.evidence.ref)
         assert err == "", f"{claim.id}: {err}"
 
-    # 第 3 章必须带出 runner 真实回填的指标值，不许另算
-    ch3 = next(c for c in project.thesis.chapters if c.no == "3")
+    # 第 5 章必须带出 runner 真实回填的指标值，不许另算
+    ch5 = next(c for c in project.thesis.chapters if c.no == "5")
     real_metrics = [m for m in project.design.metrics if m.value is not None]
     assert real_metrics, "设计轨应已产出真实指标"
     for m in real_metrics:
-        assert f"{m.value:g}" in ch3.body, f"正文缺少 {m.id} 实测值"
+        assert f"{m.value:g}" in ch5.body, f"正文缺少 {m.id} 实测值"
 
     # 未核验引用不得标成已证实
     for cite in project.thesis.citations:

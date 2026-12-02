@@ -1,0 +1,43 @@
+id: web_elder_health
+title: 社区独居老人健康打卡与异常预警管理平台的设计与实现
+title_en: Design and Implementation of a Health Check-in and Abnormal-Event Early-Warning Management Platform for Community-Dwelling Elderly Living Alone
+degree: 本科
+major: 计算机科学与技术
+school_template: generic
+citation_style: gbt7714
+language: zh
+keywords: [健康打卡, 异常预警, 状态流转, 角色权限, SQLite, 数据可视化]
+background: |
+  我国人口老龄化程度持续加深，独居老人数量增多，社区承担的健康随访与应急处置压力不断增大。
+  老人日常血压、心率、体温、血糖等指标缺乏连续记录，异常情况往往发现滞后；网格员靠纸质台账和
+  电话随访，档案分散、处置过程难以追踪。用一个低成本、可在普通 PC 上运行的管理平台把
+  「档案—打卡—预警—处置—统计」串成闭环，对基层健康管理具有现实意义。
+problem: |
+  在零预算、普通 PC、无商业中间件的条件下，如何设计并实现一个带角色权限的 Web 管理平台，
+  支持独居老人档案管理、健康指标打卡、基于阈值规则的自动异常预警与处置状态流转、
+  用药计划与随访记录，并用数据看板呈现整体态势，且功能与数据均可真实演示和复现。
+objectives:
+  - 完成平台的需求分析与用例建模，划分管理员、社区网格员、家属三类角色及其权限
+  - 设计并实现老人档案、健康打卡、用药计划、随访记录等核心业务模块与数据库表
+  - 实现基于可配置阈值规则的异常自动判定，以及待处理、处理中、已闭环的预警状态流转
+  - 实现零依赖 Python 后端接口与 SQLite 持久化，前端采用原生 HTML/CSS/JS
+  - 构建健康态势数据看板，支持异常趋势与处置情况的可视化
+  - 对平台进行功能测试，采集真实运行截图与测试结果作为论文依据
+constraints:
+  weeks: 16
+  budget_cny: 0
+  hardware: [普通 PC, 无独立显卡]
+  software: [Python 3.10+, SQLite, 原生 HTML/CSS/JS, 无需付费组件]
+evaluation:
+  primary_metric: 功能完整度
+  secondary_metric: 预警规则命中数
+  unit: 项
+data_sources:
+  - demo: 平台内置演示数据（明确标注，用于功能演示与测试）
+  - todo: 实际部署时由社区健康台账与打卡记录导入
+domain: web
+wizard:
+  domain: web
+  subtype: management
+  beauty_level: modern
+  purpose: 社区独居老人健康打卡、异常预警与处置闭环管理

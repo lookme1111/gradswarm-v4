@@ -271,22 +271,21 @@ def _runner_gate(project: Project, root: Optional[Path] = None) -> list[GateIssu
 
 # ----------------------------------------------------------------------------- writer
 def _writer_gate(project: Project, root: Optional[Path] = None) -> list[GateIssue]:
+    """流程闸门：只校验"章节已产出、文件存在、claim 可溯源"等诚信硬约束。
+
+    章节数、每章字数、总字数等"合格标准"不在此硬编码，统一由
+    config/quality.yaml + core/quality.py 在自动闭环中按学位标准评审，
+    因此这里不再限制只能写 3 章，也不会拒绝第 4 章及以后。
+    """
     issues: list[GateIssue] = []
-    chapters = {ch.no: ch for ch in project.thesis.chapters}
-    expected = ("1", "2", "3")
-    missing = [no for no in expected if no not in chapters]
-    extra = [ch.no for ch in project.thesis.chapters if ch.no not in expected]
-    if missing:
+    if not project.thesis.chapters:
         issues.append(_issue(
-            "writer", "CHAPTER_MISSING",
-            f"论文章节缺：{', '.join(missing)}；请在 writer 阶段补齐第 1、2、3 章，三章缺一不可。",
+            "writer", "NO_CHAPTER",
+            "尚未产出任何章节；请在 writer 阶段生成章节正文（chapter1 起）。",
             "blocker",
         ))
-    if extra:
-        issues.append(_issue(
-            "writer", "CHAPTER_EXTRA",
-            f"出现了第 {', '.join(extra)} 章；本阶段只允许产出 1/2/3 章，请删除多余章节。",
-        ))
+        return issues
+
     for chapter in project.thesis.chapters:
         if root is not None and chapter.file:
             file_path = Path(chapter.file)
@@ -298,16 +297,6 @@ def _writer_gate(project: Project, root: Optional[Path] = None) -> list[GateIssu
                     f"第 {chapter.no} 章文件 {chapter.file} 不存在；请重新渲染该章节。",
                     "blocker",
                 ))
-        if chapter.words < 800:
-            issues.append(_issue(
-                "writer", "CHAPTER_WORDS",
-                f"第 {chapter.no} 章仅 {chapter.words} 字，需 ≥800 字；请扩充正文内容。",
-            ))
-        if len(chapter.claims) < 2:
-            issues.append(_issue(
-                "writer", "CHAPTER_CLAIMS",
-                f"第 {chapter.no} 章仅 {len(chapter.claims)} 条 claim，需 ≥2 条；请为关键论点挂可追溯证据。",
-            ))
         for claim_id in chapter.claims:
             claim, err = resolve_evidence(project, claim_id)
             if err:

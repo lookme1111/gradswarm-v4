@@ -258,72 +258,101 @@ class ArchitectAgent(BaseAgent):
         }
 
     def _arch_ic(self, topic) -> dict:
+        from . import codegen
+
         weeks = int(topic.constraints.weeks)
         ev = _evaluation(topic)
         primary = str(ev.get("primary_metric") or "latency")
         secondary = str(ev.get("secondary_metric") or "area_lut")
         unit = str(ev.get("unit") or "周期")
-
-        # 从 objectives 提取优化部件（"实现并验证优化部件：XXX"）
-        comps = []
-        for obj in topic.objectives:
-            if "优化部件：" in obj:
-                comps.append(obj.split("优化部件：", 1)[1].strip())
-
-        modules = [
-            {"id": "M1", "name": "取指级", "responsibility": "根据 PC 取指，处理取指与分支跳转。", "depends_on": [],
-             "interfaces": [{"id": "IF1-OUT", "name": "指令流", "kind": "output", "contract": "输出当前指令与 PC 到译码级。"}]},
-            {"id": "M2", "name": "译码级", "responsibility": "译码并生成控制信号、读取寄存器。", "depends_on": ["M1"],
-             "interfaces": [{"id": "IF2-OUT", "name": "译码信号", "kind": "output", "contract": "输出控制信号与操作数到执行级。"}]},
-            {"id": "M3", "name": "执行级", "responsibility": "ALU 运算与分支/跳转判定。", "depends_on": ["M2"],
-             "interfaces": [{"id": "IF3-OUT", "name": "运算结果", "kind": "output", "contract": "输出运算结果与访存地址。"}]},
-            {"id": "M4", "name": "访存级", "responsibility": "读写数据存储器。", "depends_on": ["M3"],
-             "interfaces": [{"id": "IF4-OUT", "name": "访存结果", "kind": "output", "contract": "输出访存数据到写回级。"}]},
-            {"id": "M5", "name": "写回级", "responsibility": "将结果写回寄存器堆。", "depends_on": ["M4"],
-             "interfaces": [{"id": "IF5-OUT", "name": "写回结果", "kind": "output", "contract": "写回寄存器，完成一条指令。"}]},
-        ]
-        for i, cname in enumerate(comps, start=len(modules) + 1):
-            modules.append({
-                "id": f"M{i}", "name": f"{cname}（优化部件）",
-                "responsibility": f"实现优化部件「{cname}」，并集成进数据通路。",
-                "depends_on": ["M3"],
-                "interfaces": [{"id": f"IF{i}-OUT", "name": f"{cname}接口", "kind": "api",
-                                "contract": f"提供「{cname}」的输入输出信号，接入流水线。"}],
-            })
-
-        interfaces = [
-            {"id": "IF1", "name": "取指到译码", "producer": "M1", "consumer": "M2", "contract": "指令 + PC。"},
-            {"id": "IF2", "name": "译码到执行", "producer": "M2", "consumer": "M3", "contract": "控制信号 + 操作数。"},
-            {"id": "IF3", "name": "执行到访存", "producer": "M3", "consumer": "M4", "contract": "运算结果 + 访存地址。"},
-            {"id": "IF4", "name": "访存到写回", "producer": "M4", "consumer": "M5", "contract": "访存数据。"},
-        ]
+        kind = codegen.select_ic_kind(topic.title)
 
         tech_stack = [
-            {"layer": "硬件描述", "choice": "Verilog / SystemVerilog", "reason": "可综合的数字 IC 设计标准语言。", "cost_cny": 0},
-            {"layer": "仿真", "choice": "iverilog / Verilator（开源）", "reason": "零成本仿真与波形导出。", "cost_cny": 0},
-            {"layer": "验证", "choice": "Testbench + 波形比对", "reason": "可复现的功能验证。", "cost_cny": 0},
+            {"layer": "硬件描述", "choice": "Verilog HDL", "reason": "可综合的数字 IC 设计标准语言。", "cost_cny": 0},
+            {"layer": "仿真", "choice": "iverilog / vvp（开源）", "reason": "零成本离线仿真与波形导出。", "cost_cny": 0},
+            {"layer": "综合", "choice": "yosys（开源）", "reason": "可复现的逻辑综合与资源统计。", "cost_cny": 0},
         ]
 
         w1 = max(1, weeks // 4)
         w2 = max(w1 + 1, weeks // 2)
         milestones = [
-            {"id": "MS1", "week": w1, "goal": "指令集子集与数据通路设计", "acceptance": "核心通路 RTL 完成，可仿真。"},
-            {"id": "MS2", "week": w2, "goal": "优化部件集成与验证", "acceptance": "优化部件接入并通过功能仿真。"},
+            {"id": "MS1", "week": w1, "goal": "模块划分与 RTL 设计", "acceptance": "核心模块 RTL 完成，可编译。"},
+            {"id": "MS2", "week": w2, "goal": "模块集成与功能仿真", "acceptance": "testbench 仿真通过，波形正确。"},
             {"id": "MS3", "week": weeks, "goal": "指标量化与论文材料", "acceptance": "波形与资源报告齐备，指标可溯源。"},
         ]
 
+        if kind == "dds":
+            modules = [
+                {"id": "M1", "name": "相位累加器", "responsibility": "每个时钟沿按频率控制字 ftw 累加相位。", "depends_on": [],
+                 "interfaces": [{"id": "IF1-OUT", "name": "相位地址", "kind": "output", "contract": "输出相位高 ADDR_W 位到波形映射模块。"}]},
+                {"id": "M2", "name": "波形映射模块", "responsibility": "把相位地址映射为三角/方波/正弦幅度。", "depends_on": ["M1"],
+                 "interfaces": [{"id": "IF2-OUT", "name": "波形幅度", "kind": "output", "contract": "输出 DATA_W 位原始幅度。"}]},
+                {"id": "M3", "name": "波形选择与输出寄存器", "responsibility": "按 wave_sel 选择波形并打拍输出。", "depends_on": ["M2"],
+                 "interfaces": [{"id": "IF3-OUT", "name": "输出波形", "kind": "output", "contract": "输出稳定 wave_out 到 DAC 接口。"}]},
+                {"id": "M4", "name": "控制接口模块", "responsibility": "锁存 ftw 与 wave_sel 等配置参数。", "depends_on": [],
+                 "interfaces": [{"id": "IF4-OUT", "name": "配置总线", "kind": "api", "contract": "并行配置 ftw/wave_sel，复位时给默认值。"}]},
+            ]
+            interfaces = [
+                {"id": "IF1", "name": "相位到映射", "producer": "M1", "consumer": "M2", "contract": "相位地址 ADDR_W 位。"},
+                {"id": "IF2", "name": "映射到选择", "producer": "M2", "consumer": "M3", "contract": "波形幅度 DATA_W 位。"},
+                {"id": "IF3", "name": "配置到累加", "producer": "M4", "consumer": "M1", "contract": "频率控制字 ftw。"},
+            ]
+            data_flow = "控制接口配置 ftw/波形 → 相位累加 → 波形映射 → 波形选择打拍 → 输出。"
+        elif kind == "uart":
+            modules = [
+                {"id": "M1", "name": "波特率时钟发生器", "responsibility": "按 CLKS_PER_BIT 产生位采样节拍。", "depends_on": [],
+                 "interfaces": [{"id": "IF1-OUT", "name": "位时钟", "kind": "output", "contract": "每 CLKS_PER_BIT 个系统周期一个节拍。"}]},
+                {"id": "M2", "name": "发送状态机", "responsibility": "IDLE/START/DATA/STOP 状态并转串输出。", "depends_on": ["M1"],
+                 "interfaces": [{"id": "IF2-OUT", "name": "串行 tx", "kind": "output", "contract": "按位输出起始位、数据位、停止位。"}]},
+                {"id": "M3", "name": "发送数据缓冲", "responsibility": "锁存待发送字节并逐位提供。", "depends_on": [],
+                 "interfaces": [{"id": "IF3-OUT", "name": "数据字节", "kind": "api", "contract": "tx_start 时锁存 tx_byte。"}]},
+                {"id": "M4", "name": "控制与状态寄存器", "responsibility": "管理 tx_busy 与启动握手。", "depends_on": ["M2"],
+                 "interfaces": [{"id": "IF4-OUT", "name": "状态信号", "kind": "api", "contract": "发送期间 tx_busy=1。"}]},
+            ]
+            interfaces = [
+                {"id": "IF1", "name": "时钟到状态机", "producer": "M1", "consumer": "M2", "contract": "位采样节拍。"},
+                {"id": "IF2", "name": "缓冲到状态机", "producer": "M3", "consumer": "M2", "contract": "待发送 8 位数据。"},
+                {"id": "IF3", "name": "状态机到控制", "producer": "M2", "consumer": "M4", "contract": "忙/完成状态。"},
+            ]
+            data_flow = "锁存 tx_byte → 波特率节拍 → 状态机逐位输出 tx → 停止位 → 释放 busy。"
+        else:
+            modules = [
+                {"id": "M1", "name": "取指级", "responsibility": "根据 PC 取指，处理取指与分支跳转。", "depends_on": [],
+                 "interfaces": [{"id": "IF1-OUT", "name": "指令流", "kind": "output", "contract": "输出当前指令与 PC 到译码级。"}]},
+                {"id": "M2", "name": "译码级", "responsibility": "译码并生成控制信号、读取寄存器。", "depends_on": ["M1"],
+                 "interfaces": [{"id": "IF2-OUT", "name": "译码信号", "kind": "output", "contract": "输出控制信号与操作数到执行级。"}]},
+                {"id": "M3", "name": "执行级", "responsibility": "ALU 运算与分支/跳转判定。", "depends_on": ["M2"],
+                 "interfaces": [{"id": "IF3-OUT", "name": "运算结果", "kind": "output", "contract": "输出运算结果与访存地址。"}]},
+                {"id": "M4", "name": "访存级", "responsibility": "读写数据存储器。", "depends_on": ["M3"],
+                 "interfaces": [{"id": "IF4-OUT", "name": "访存结果", "kind": "output", "contract": "输出访存数据到写回级。"}]},
+            ]
+            interfaces = [
+                {"id": "IF1", "name": "取指到译码", "producer": "M1", "consumer": "M2", "contract": "指令 + PC。"},
+                {"id": "IF2", "name": "译码到执行", "producer": "M2", "consumer": "M3", "contract": "控制信号 + 操作数。"},
+                {"id": "IF3", "name": "执行到访存", "producer": "M3", "consumer": "M4", "contract": "运算结果 + 访存地址。"},
+            ]
+            data_flow = "取指 → 译码 → 执行 → 访存；模块间通过寄存器接口传递。"
+
         metrics = [
-            {"id": "MET1", "name": primary, "target": "满足时延约束", "unit": unit,
-             "method": f"由仿真波形统计关键路径周期数，量化{primary}；以波形/报告截图佐证。",
+            {"id": "MET1", "name": primary, "target": "满足设计约束", "unit": unit,
+             "method": f"由仿真/参数量化{primary}；以波形或报告截图佐证。",
              "value": None, "measured_at": None, "evidence": None},
             {"id": "MET2", "name": secondary, "target": "面积/资源占用可控", "unit": unit,
-             "method": f"由综合/实现报告统计{secondary}；以资源报告截图佐证。",
+             "method": f"由 yosys 综合报告统计{secondary}；以资源报告佐证。",
              "value": None, "measured_at": None, "evidence": None},
         ]
+        # 保证有一个 runner 能直接实测的 latency 指标，避免题目特有指标无法回填导致图表缺失
+        existing_names = {str(m["name"]).strip().lower() for m in metrics}
+        if not any(n in ("latency", "周期", "时延") for n in existing_names):
+            metrics.append({
+                "id": f"MET{len(metrics)+1}", "name": "latency", "target": "仿真周期数",
+                "unit": "周期", "method": "testbench 仿真从 $finish 时间换算实际周期数。",
+                "value": None, "measured_at": None, "evidence": None,
+            })
 
         experiments = [
-            {"id": "EXP1", "name": "功能仿真与资源评估", "setup": "编写 testbench 跑功能仿真，导出波形；运行综合统计资源占用。",
-             "metrics": ["MET1", "MET2"], "run_ids": [], "status": "planned", "conclusion": None},
+            {"id": "EXP1", "name": "功能仿真与资源评估", "setup": "testbench 跑功能仿真导出波形；yosys 综合统计资源。",
+             "metrics": [m["id"] for m in metrics], "run_ids": [], "status": "planned", "conclusion": None},
         ]
 
         return {
@@ -332,7 +361,7 @@ class ArchitectAgent(BaseAgent):
                     "modules": modules,
                     "tech_stack": tech_stack,
                     "milestones": milestones,
-                    "data_flow": "取指 → 译码 → 执行 → 访存 → 写回；优化部件并行接入执行级。",
+                    "data_flow": data_flow,
                 },
                 "interfaces": interfaces,
                 "metrics": metrics,
