@@ -4,7 +4,11 @@
 
 <b>一个题目进去，两样东西出来：真能跑的工程 + 数字可溯源的论文</b>
 
+<b>无人值守自动闭环：生成 → 自我评审 → 不达标自动返工，合格直接出成品，支持批量生产</b>
+
 <p>
+<a href="#-无人值守自动闭环auto">自动闭环</a> ·
+<a href="#-批量生产batch">批量生产</a> ·
 <a href="#-界面一览">界面</a> ·
 <a href="#-流水线">流水线</a> ·
 <a href="#-快速开始">快速开始</a> ·
@@ -15,6 +19,7 @@
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![react](https://img.shields.io/badge/react-19-61dafb)
 ![backend](https://img.shields.io/badge/backend-纯标准库%20·%20零框架-3c8772)
+![autopilot](https://img.shields.io/badge/autopilot-无人值守%20自动闭环-b279a2)
 ![offline](https://img.shields.io/badge/mock-0%20元%20离线可跑-success)
 ![license](https://img.shields.io/badge/license-MIT-black)
 
@@ -22,6 +27,8 @@
 
 > 传统毕设工作台的毛病是：生成的代码跑不起来，论文里的数字对不上日志。
 > gradswarm 把这两件事钉在同一份 `project.json` 上——**工程是真执行的，论文只能引用真实执行留下的记录**，编造的数字会在核验环节当场被拦。
+>
+> 在此基础上，`auto` 模式把人工反复检查、反复修改的过程也省掉：每个阶段自动"生成 → 评审 → 按问题返工"，直到合格；`batch` 再读题目清单批量产出，全程无需人工介入。
 
 ## 为什么不一样
 
@@ -32,9 +39,11 @@
 | 双轨 | 设计与论文各写各的，越写越不一致 | 两轨**读同一份事实源**，论文轨只读不写 |
 | 引用 | 编几篇像真的文献 | 过 Crossref / DataCite **存在性核验**，失败的标「（待核验）」 |
 | 启动成本 | 先买 API key 再说 | 默认 `mock` 离线跑通全链路，**0 元**看成品，满意再接模型 |
+| 返工 | 人工逐章检查、反复改 | `auto` 自动"生成→评审→返工"，最多 4 轮（可配），合格才停 |
+| 产能 | 一次只做一个题 | `batch` 读题目清单，独立目录批量产出并出汇总报告 |
 | 数据 | 上传云端 | 单机一个 Python 进程，数据全落本地 `runs/` |
 
-一句话：**它不替你写论文，它盯着你别瞎写。**
+一句话：**它不只是盯着你别瞎写，更能自己查到问题、自己改到合格，直接把成品交出来。**
 
 ## 界面一览
 
@@ -73,6 +82,45 @@
 
 编排器独占 meta、调度闸门与返工；**任一闸门不过即 `EXIT 1`，全部通过才允许导出成品**。
 
+## 🤖 无人值守自动闭环（auto）
+
+`auto` 用高标准合格评审替代人工检查：每个阶段循环执行 agent，再按 `config/quality.yaml` 评审，发现不合格项就把可执行修复指令反馈给该阶段重跑，直到无问题或达到最大轮次。
+
+```bash
+# 初始化（题目换成 config/topics/ 下任意 yaml）
+python -m gradswarm init --topic config/topics/ic_dds_signal.yaml --run-dir runs/demo --mode mock
+
+# 一条命令跑到合格，自动导出 md/tex/docx/pdf
+python -m gradswarm auto --run-dir runs/demo --mock
+```
+
+默认合格线（均可在 `config/quality.yaml` 调整，无需改代码）：
+
+- 论文 6 章、每章 ≥1000 字、全文 ≥8000 字
+- 参考文献 ≥12（英文 ≥3、近 5 年 ≥4、类型 ≥3 类）
+- 图表 ≥5；最大自动修复轮次 4
+
+评审按阶段只检查该阶段能产出的内容，因此每条返工指令都能被对应 agent 执行，不会出现"让 A 阶段去修 B 阶段的东西"。
+
+## 📦 批量生产（batch）
+
+读题目清单，每个题目生成到独立子目录、互不污染；单题失败不影响其余题目，最后出批量汇总报告。
+
+清单文件每行一个题目（`#` 注释），示例见 `config/topics/batch_list.txt`：
+
+```
+config/topics/ic_dds_signal.yaml
+config/topics/ic_uart.yaml
+config/topics/web_elder_health.yaml
+```
+
+```bash
+python -m gradswarm batch --topics config/topics/batch_list.txt --out-root runs/batch --mock
+# 汇总：runs/batch/batch_report.md ；机器报告：batch_report.json
+```
+
+IC 方向按题目关键词动态选择 **DDS / UART / RISC-V** 三套可离线仿真 Verilog 模板，模块、接口、数据流、指标随题型变化，不再无视题目一律生成 RISC-V。
+
 ## 功能总览
 
 侧边栏分两组：**功能**（面向毕设本身）、**系统**（面向平台配置）。
@@ -104,7 +152,18 @@
 
 ## 快速开始
 
-### Docker（推荐，一条命令）
+### 命令行自动闭环（最快，0 元离线）
+
+```bash
+git clone https://github.com/lookme1111/gradswarm-v4.git
+cd gradswarm-v4
+python -m venv .venv
+# Windows: .\.venv\Scripts\Activate.ps1 ；macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python -m gradswarm auto --topic config/topics/ic_dds_signal.yaml --run-dir runs/demo --mock
+```
+
+### Docker（启动图形界面，一条命令）
 
 ```bash
 git clone https://github.com/lookme1111/gradswarm-v4.git
@@ -202,6 +261,8 @@ runs/<run_id>/
 | `gradswarm doctor` | 环境与依赖自检 |
 | `gradswarm init --topic <yaml> --run-dir <dir> --mode mock / live --profile <p>` | 初始化 run |
 | `gradswarm all --run-dir <dir> [--mock]` | 跑完整双轨 |
+| `gradswarm auto --run-dir <dir> [--mock]` | 无人值守自动闭环，合格后自动导出 |
+| `gradswarm batch --topics <清单> --out-root <dir> [--mock]` | 批量生产并出汇总报告 |
 | `gradswarm plan / build / run / write / review / defend --run-dir <dir>` | 单阶段执行 |
 | `gradswarm export --run-dir <dir>` | 渲染 md/tex/docx/图表 |
 | `gradswarm verify --run-dir <dir> [--offline]` | 溯源与引用核验 |
@@ -211,10 +272,11 @@ runs/<run_id>/
 
 ```
 gradswarm/
-├── core/      schema(数据模型) store(原子读写) router(模型路由) gates(闸门) orchestrator(编排)
+├── core/      schema(数据模型) store(原子读写) router(模型路由) gates(闸门)
+│              quality(合格评审) autopilot(自动闭环) batch(批量生产) orchestrator(编排)
 ├── agents/
-│   ├── design/  scope survey architect builder runner
-│   └── thesis/  writer reviewer defender
+│   ├── design/  scope survey architect builder runner codegen(动态模板)
+│   └── thesis/  composer(6章生成) writer reviewer defender
 ├── exec/      子进程 / 容器沙箱，产物登记
 ├── render/    markdown / latex / docx / charts
 └── verify/    引用存在性 · 数字溯源
@@ -263,6 +325,9 @@ python -m gradswarm verify --run-dir runs/smoke --offline
 
 ## Roadmap
 
+- [x] 无人值守自动闭环（生成→评审→返工）与可配置质量标准
+- [x] IC 方向 DDS / UART / RISC-V 动态模板与离线仿真
+- [x] 批量生产与批量汇总报告
 - [ ] 论文模板按院校批量导入
 - [ ] IC 方向支持 Verilator lint 与覆盖率统计
 - [ ] 多 run 对比视图（同一题目不同方案横向对照）
